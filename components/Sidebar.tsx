@@ -8,6 +8,8 @@ import { isUnreadParentComment } from '@/lib/records'
 import { useMobileMode } from '@/context/MobileModeContext'
 
 const NAV = [
+  { key: 'videos', href: '/videos', label: '동영상 업로드',
+    icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg> },
   { key: 'dashboard', href: '/dashboard', label: '대시보드',
     icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> },
   { key: 'notices', href: '/notices', label: '공지사항',
