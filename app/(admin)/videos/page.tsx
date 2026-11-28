@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { kstDateStr } from '@/lib/kst'
-import { youtubeId, type LessonVideo, type VideoGroup } from '@/lib/lesson-videos'
+import { youtubeIds, type LessonVideo, type VideoGroup } from '@/lib/lesson-videos'
 import s from './videos.module.css'
 import { useMobileMode } from '@/context/MobileModeContext'
 
@@ -56,6 +56,19 @@ export default function VideosPage() {
     setVideoId(v?.id??null);setTarget(v?String(v.group_id):listGroup);setDate(v?.lesson_date??kstDateStr());setContent(v?.content??'');setLink(v?`https://www.youtube.com/watch?v=${v.youtube_id}`:'')
     videoDialog.current?.showModal()
   }
+  async function saveVideos() {
+    let ids: string[]
+    try {
+      ids = youtubeIds(link)
+      if (videoId && ids.length !== 1) throw new Error('영상 수정 시에는 링크를 하나만 입력해 주세요.')
+    } catch (e) { setError(e instanceof Error ? e.message : '유튜브 링크를 확인해 주세요.'); return }
+    await mutate(async()=>{
+      const rows=ids.map(id=>({group_id:Number(target),lesson_date:date,content:content.trim(),youtube_id:id}))
+      const {error}=await(videoId?supabase.from('lesson_videos').update(rows[0]).eq('id',videoId):supabase.from('lesson_videos').insert(rows))
+      if(error)throw error
+      resetVideo();videoDialog.current?.close()
+    })
+  }
   const visibleVideos=videos.filter(v=>(!listGroup||v.group_id===Number(listGroup))&&(`${v.content} ${groups.find(g=>g.id===v.group_id)?.name??''}`).includes(query.trim()))
   const visibleGroups=groups.filter(g=>g.name.includes(query.trim()))
   if(!allowed) return null
@@ -92,9 +105,9 @@ export default function VideosPage() {
       </form>
     </dialog>
     <dialog aria-label="영상 편집" ref={videoDialog} className={s.dialog} onCancel={e=>{if(busy)e.preventDefault()}}>
-      <form onSubmit={e=>{e.preventDefault();const id=youtubeId(link);if(!id){setError('올바른 유튜브 영상 링크를 입력해 주세요.');return}void mutate(async()=>{const row={group_id:Number(target),lesson_date:date,content:content.trim(),youtube_id:id};const {error}=await(videoId?supabase.from('lesson_videos').update(row).eq('id',videoId):supabase.from('lesson_videos').insert(row));if(error)throw error;resetVideo();videoDialog.current?.close()})}}>
+      <form onSubmit={e=>{e.preventDefault();if(!busy)void saveVideos()}}>
         <div className={s.dialogHeader}><div><h2>{videoId?'영상 수정':'영상 등록'}</h2><p>선택한 그룹의 학생에게 수업 영상을 공유합니다.</p></div><button type="button" aria-label="닫기" className={s.close} disabled={busy} onClick={()=>videoDialog.current?.close()}>×</button></div>
-        <div className={s.dialogBody}>{error&&<p role="alert" className={s.error}>{error}</p>}<div className={s.formRow}><label className={s.field}>공유 그룹<select required value={target} onChange={e=>setTarget(e.target.value)}><option value="">그룹 선택</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label><label className={s.field}>수업 날짜<input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label></div><label className={s.field}>수업 내용<textarea required maxLength={5000} value={content} onChange={e=>setContent(e.target.value)} placeholder="수업 주제와 학습 내용을 입력하세요."/></label><label className={s.field}>유튜브 링크<input type="url" required value={link} onChange={e=>setLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=..."/></label><p className={s.hint}>같은 수업 날짜에 여러 영상을 등록할 수 있습니다.</p>{!groups.length&&<p className={s.error}>그룹 관리에서 그룹을 먼저 만들어 주세요.</p>}</div>
+        <div className={s.dialogBody}>{error&&<p role="alert" className={s.error}>{error}</p>}<div className={s.formRow}><label className={s.field}>공유 그룹<select required value={target} onChange={e=>setTarget(e.target.value)}><option value="">그룹 선택</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label><label className={s.field}>수업 날짜<input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label></div><label className={s.field}>수업 내용<textarea required maxLength={5000} value={content} onChange={e=>setContent(e.target.value)} placeholder="수업 주제와 학습 내용을 입력하세요."/></label><label className={s.field}>유튜브 링크{videoId?<input type="url" required value={link} onChange={e=>setLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=..."/>:<textarea required value={link} onChange={e=>setLink(e.target.value)} placeholder="유튜브 링크를 한 줄에 하나씩 입력하세요." rows={4}/>}</label><p className={s.hint}>{videoId?'링크를 변경하면 해당 영상만 수정됩니다.':'한 줄에 하나씩 여러 링크를 입력하세요. 같은 그룹·수업 날짜·내용으로 한 번에 등록되며 중복 링크는 한 번만 저장됩니다.'}</p>{!groups.length&&<p className={s.error}>그룹 관리에서 그룹을 먼저 만들어 주세요.</p>}</div>
         <footer className={s.dialogFooter}><button type="button" disabled={busy} onClick={()=>videoDialog.current?.close()}>취소</button><button className={s.primary} disabled={busy||!groups.length||!content.trim()}>{busy?'저장 중...':videoId?'수정 저장':'영상 등록'}</button></footer>
       </form>
     </dialog>

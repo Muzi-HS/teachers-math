@@ -5,10 +5,13 @@ import { PGlite } from '@electric-sql/pglite'
 import ts from 'typescript'
 
 test('YouTube links accept supported hosts and reject spoofed hosts and invalid IDs',async()=>{
-  const {outputText}=ts.transpileModule(readFileSync(new URL('../lib/lesson-videos.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext}})
-  const {youtubeId}=await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+  const {outputText}=ts.transpileModule(readFileSync(new URL('../lib/lesson-videos.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}})
+  const {youtubeId,youtubeIds}=await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
   for(const link of ['https://youtu.be/abcdefghijk?t=1','https://www.youtube.com/watch?v=abcdefghijk','https://m.youtube.com/shorts/abcdefghijk','https://youtube.com/live/abcdefghijk'])assert.equal(youtubeId(link),'abcdefghijk')
   for(const link of ['https://youtube.com.evil.com/watch?v=abcdefghijk','javascript:alert(1)','https://youtube.com/watch?v=bad','garbage'])assert.equal(youtubeId(link),null)
+  assert.deepEqual(youtubeIds(' https://youtu.be/abcdefghijk \r\n\r\nhttps://youtube.com/watch?v=12345678901\nhttps://youtube.com/watch?v=abcdefghijk'),['abcdefghijk','12345678901'])
+  assert.throws(()=>youtubeIds('https://youtu.be/abcdefghijk\ninvalid\nhttps://youtu.be/12345678901'),/2번째 줄/)
+  assert.throws(()=>youtubeIds(' \n\r\n'),/입력/)
 })
 
 test('shared staff management and student membership authorization are enforced in PostgreSQL',async t=>{
