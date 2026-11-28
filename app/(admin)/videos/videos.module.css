@@ -76,4 +76,21 @@
 .mobile { padding:16px 14px 88px; }
 .mobile .header h1 { font-size:17px; }
 .mobile .panel { padding:14px; }
+.contentEditor { border:0; padding:0; margin:0; min-width:0; }
+.contentEditor .sectionTitle { margin-top:4px; }
+.modeSwitch { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 20px; }
+.modeSwitch button { text-align:left; padding:12px 14px; border-radius:9px; }
+.modeSwitch strong { display:block; font-size:12px; font-weight:600; }
+.modeSwitch span { display:block; font-size:11px; margin-top:5px; color:var(--ui-text-3); }
+.modeSwitch button[aria-pressed=true] { border-color:var(--ui-primary); background:var(--ui-surface-2); color:var(--ui-primary); }
+.entrySummary { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:11px; color:var(--ui-text-3); margin-bottom:12px; }
+.entrySummary strong { color:var(--ui-primary); }
+.videoEntry { border:1px solid var(--ui-border); border-radius:10px; padding:16px; margin-bottom:12px; }
+.entryHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.entryHeader h3 { display:flex; align-items:center; gap:7px; font-size:12px; margin:0; }
+.entryHeader h3 span { display:grid; place-items:center; width:22px; height:22px; background:var(--ui-surface-2); color:var(--ui-primary); border-radius:6px; font-size:11px; }
+.entryHeader button { font-size:11px; padding:3px 8px; }
+.videoEntry .field:last-child { margin-bottom:0; }
+.videoEntry textarea { min-height:82px; }
+.page .addEntry { width:100%; border-style:dashed; padding:11px; color:var(--ui-primary); }
 @media(max-width:700px) { .page { padding:16px 14px 88px; } .header h1 { font-size:17px; } .header p { max-width:240px; } .panel { padding:14px; } .dialogHeader,.dialogBody,.dialogFooter { padding:16px; } .filters { grid-template-columns:1fr 1fr; } .filters label:last-child { grid-column:1/-1; } .formRow { grid-template-columns:1fr; gap:0; } .student { grid-template-columns:18px 1fr 55px; gap:7px; } .student span:last-child { grid-column:2/-1; } }

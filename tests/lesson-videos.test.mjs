@@ -6,12 +6,17 @@ import ts from 'typescript'
 
 test('YouTube links accept supported hosts and reject spoofed hosts and invalid IDs',async()=>{
   const {outputText}=ts.transpileModule(readFileSync(new URL('../lib/lesson-videos.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}})
-  const {youtubeId,youtubeIds}=await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+  const {youtubeId,youtubeIds,individualVideoRows}=await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
   for(const link of ['https://youtu.be/abcdefghijk?t=1','https://www.youtube.com/watch?v=abcdefghijk','https://m.youtube.com/shorts/abcdefghijk','https://youtube.com/live/abcdefghijk'])assert.equal(youtubeId(link),'abcdefghijk')
   for(const link of ['https://youtube.com.evil.com/watch?v=abcdefghijk','javascript:alert(1)','https://youtube.com/watch?v=bad','garbage'])assert.equal(youtubeId(link),null)
   assert.deepEqual(youtubeIds(' https://youtu.be/abcdefghijk \r\n\r\nhttps://youtube.com/watch?v=12345678901\nhttps://youtube.com/watch?v=abcdefghijk'),['abcdefghijk','12345678901'])
   assert.throws(()=>youtubeIds('https://youtu.be/abcdefghijk\ninvalid\nhttps://youtu.be/12345678901'),/2번째 줄/)
   assert.throws(()=>youtubeIds(' \n\r\n'),/입력/)
+  assert.deepEqual(individualVideoRows([{link:'https://youtu.be/abcdefghijk',content:' First lesson '},{link:'https://youtu.be/12345678901',content:'Second lesson'}]),[{youtube_id:'abcdefghijk',content:'First lesson'},{youtube_id:'12345678901',content:'Second lesson'}])
+  assert.throws(()=>individualVideoRows([{link:'https://youtu.be/abcdefghijk',content:'  '}]),/영상 1.*내용/)
+  assert.throws(()=>individualVideoRows([{link:'invalid',content:'Valid content'}]),/영상 1.*링크/)
+  assert.throws(()=>individualVideoRows([{link:'https://youtu.be/abcdefghijk',content:'One'},{link:'https://youtube.com/watch?v=abcdefghijk',content:'Two'}]),/영상 2.*중복/)
+  assert.throws(()=>individualVideoRows([]),/하나 이상/)
 })
 
 test('shared staff management and student membership authorization are enforced in PostgreSQL',async t=>{
