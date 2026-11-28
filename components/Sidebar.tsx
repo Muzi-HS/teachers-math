@@ -8,8 +8,6 @@ import { isUnreadParentComment } from '@/lib/records'
 import { useMobileMode } from '@/context/MobileModeContext'
 
 const NAV = [
-  { key: 'videos', href: '/videos', label: '동영상 업로드',
-    icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg> },
   { key: 'dashboard', href: '/dashboard', label: '대시보드',
     icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> },
   { key: 'notices', href: '/notices', label: '공지사항',
@@ -32,6 +30,8 @@ const NAV = [
     icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg> },
   { key: 'tests', href: '/tests', label: '테스트',
     icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg> },
+  { key: 'videos', href: '/videos', label: '동영상 업로드',
+    icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg> },
   { key: 'stats', href: '/stats', label: '통계',
     icon: <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M18 20V10M12 20V4M6 20v-6"/></svg> },
   { key: 'divider2', href: '', label: '', icon: null },
@@ -49,6 +49,7 @@ const EXPANDED_W = 176
 
 // 접혔을 때(아이콘 레일)는 좁은 폭에 맞춰 원래 라벨보다 짧은 이름으로 보여준다
 const SHORT_LABEL: Record<string, string> = {
+  videos: '동영상',
   'site-settings': '설정',
   analytics: '분석',
   notices: '공지',
@@ -158,6 +159,11 @@ export default function Sidebar() {
     try { saved = JSON.parse(localStorage.getItem(NAV_ORDER_KEY) ?? '[]') } catch {}
     const savedValid = saved.filter(k => defaultOrder.includes(k))
     const merged = [...savedValid, ...defaultOrder.filter(k => !savedValid.includes(k))]
+    // 기존 기기에 저장된 순서에도 동영상 메뉴를 테스트 바로 다음에 배치한다.
+    if (merged.includes('videos') && merged.includes('tests')) {
+      merged.splice(merged.indexOf('videos'), 1)
+      merged.splice(merged.indexOf('tests') + 1, 0, 'videos')
+    }
     const timer = window.setTimeout(() => setNavOrderState(merged), 0)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
