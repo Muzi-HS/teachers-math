@@ -43,6 +43,7 @@ export default function TestsPage() {
   const [editId,    setEditId]    = useState<number|null>(null)
   const [editSc,    setEditSc]    = useState<{row:ScoreRow;cor:string;score:string}|null>(null)
   const [saving,    setSaving]    = useState(false)
+  const [deletingScore, setDeletingScore] = useState<number|null>(null)
   const [correctionModal, setCorrectionModal] = useState(false)
   const [correctionRevision, setCorrectionRevision] = useState(0)
   const [notif,     setNotif]     = useState<{msg:string;ok:boolean}|null>(null)
@@ -234,15 +235,23 @@ export default function TestsPage() {
     await fetchScores(curTest.id)
   }
   async function deleteSc(sc: ScoreRow) {
-    if (!curTest || curTest.auto_grading || !confirm(`${sc.students?.name ?? '이 학생'}의 성적을 삭제하시겠습니까?`)) return
-    await supabase.from('test_scores').delete().eq('test_id', curTest.id).eq('student_id', sc.student_id)
-    const { data: stuRecs } = await supabase.from('records').select('id').eq('student_id', sc.student_id)
-    if (stuRecs && stuRecs.length > 0) {
-      await supabase.from('record_test_items').delete()
-        .in('record_id', stuRecs.map(r => r.id)).eq('test_id', curTest.id)
+    if (!curTest || !canManageTests || deletingScore !== null) return
+    const message = `${sc.students?.name ?? '학생'} 학생의 ${formatScore(sc.score)}점 기록을 삭제하시겠습니까?\n성적과 연결된 수업기록의 테스트 결과가 삭제됩니다.${curTest.auto_grading ? '\n제출 답안도 삭제되며, 배정은 유지되어 다시 응시할 수 있습니다.' : ''}`
+    if (!confirm(message)) return
+    setDeletingScore(sc.student_id)
+    try {
+      const { error } = await supabase.rpc('delete_test_result', {
+        p_test_id: curTest.id, p_student_id: sc.student_id,
+      })
+      if (error) throw error
+      setCorrectionRevision(value => value + 1)
+      await Promise.all([fetchScores(curTest.id), fetchAllStats()])
+      toast('성적 기록이 삭제되었습니다.')
+    } catch (error) {
+      toast('성적 삭제 실패: ' + (error instanceof Error ? error.message : (error as { message?: string }).message ?? '다시 시도해 주세요.'), false)
+    } finally {
+      setDeletingScore(null)
     }
-    toast('성적 삭제됨', false)
-    await fetchScores(curTest.id)
   }
 
   // ── 달력 state ──
@@ -486,7 +495,7 @@ export default function TestsPage() {
           <div>{curTest.auto_grading && canManageTests && <button className="bout" onClick={() => setCorrectionModal(true)}>채점 정정</button>}</div>
         </div>
 
-        {curTest.auto_grading && <AutoTestStatus test={curTest} students={students}
+        {curTest.auto_grading && <AutoTestStatus key={`${curTest.id}:${correctionRevision}`} test={curTest} students={students}
           onResults={() => { void fetchScores(curTest.id); void fetchAllStats() }} />}
 
         {curTest.auto_grading && <AutoTestAnswerSheet key={`${curTest.id}:${correctionRevision}`} testId={curTest.id} students={students}
@@ -566,7 +575,7 @@ export default function TestsPage() {
                   <div style={{width:64,textAlign:'center'}}>맞은 개수</div>
                   <div style={{width:50,textAlign:'center'}}>정답률</div>
                   <div style={{width:50,textAlign:'right'}}>점수</div>
-                  {canManageTests&&!curTest.auto_grading&&<div style={{width:80,textAlign:'right'}}>관리</div>}
+                  {canManageTests&&<div style={{width:80,textAlign:'right'}}>관리</div>}
                 </div>
                 <div style={{overflowY:'auto',maxHeight:380}}>
                 {visibleScores.map((sc,i)=>{
@@ -590,10 +599,10 @@ export default function TestsPage() {
                         <span style={{fontSize:11,fontWeight:600,color:pct>=80?gr:pct>=60?'var(--ui-warning)':re}}>{pct}%</span>
                       </div>
                       <div style={{width:50,textAlign:'right',fontSize:14,fontWeight:700,color:scoreColor(sc.score)}}>{formatScore(sc.score)}점</div>
-                      {canManageTests&&!curTest.auto_grading&&(
+                      {canManageTests&&(
                         <div style={{width:80,display:'flex',gap:4,justifyContent:'flex-end'}}>
-                          <button className="bout" style={{padding:'3px 8px',fontSize:11}} onClick={()=>openEditSc(sc)}>수정</button>
-                          <button className="bdng" style={{padding:'3px 8px',fontSize:11}} onClick={()=>deleteSc(sc)}>삭제</button>
+                          {!curTest.auto_grading && <button className="bout" style={{padding:'3px 8px',fontSize:11}} onClick={()=>openEditSc(sc)}>수정</button>}
+                          <button className="bdng" style={{padding:'3px 8px',fontSize:11}} disabled={deletingScore !== null} onClick={()=>deleteSc(sc)}>{deletingScore === sc.student_id ? '삭제 중' : '삭제'}</button>
                         </div>
                       )}
                     </div>
