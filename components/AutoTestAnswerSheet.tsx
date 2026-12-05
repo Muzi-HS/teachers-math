@@ -1,4 +1,5 @@
 'use client'
+import { preciseAttemptScore, formatScore } from '@/lib/auto-grading'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { ExamAttempt, GradedQuestion, isAnswerCorrect } from '@/lib/auto-grading'
@@ -161,7 +162,7 @@ export default function AutoTestAnswerSheet({ testId, students, batchId, onBatch
             const a = attemptByStudent.get(s.id)
             const status = a?.submitted_at ? 'done' : a ? 'progress' : 'none'
             return <button key={s.id} type="button" className="ans-chip" data-status={status} data-active={selected === s.id} onClick={() => setSelected(s.id)}>
-              {s.name}{a?.submitted_at ? ` · ${a.score}점` : status === 'progress' ? ' · 응시중' : ''}
+              {s.name}{a?.submitted_at ? ` · ${formatScore(preciseAttemptScore(a))}점` : status === 'progress' ? ' · 응시중' : ''}
             </button>
           })}
         </div>
@@ -176,7 +177,7 @@ export default function AutoTestAnswerSheet({ testId, students, batchId, onBatch
               <>
                 <div className="ans-sheet-head">
                   <strong>{selectedStudent.name}</strong>
-                  <span>정답 {selectedAttempt.cor}/{gradedQuestions.length}개 · 획득 배점 {selectedAttempt.earned_points}/{selectedAttempt.total_points}점 · <b style={{ color: navy }}>{selectedAttempt.score}점</b></span>
+                  <span>정답 {selectedAttempt.cor}/{gradedQuestions.length}개 · 획득 배점 {selectedAttempt.earned_points}/{selectedAttempt.total_points}점 · <b style={{ color: navy }}>{formatScore(preciseAttemptScore(selectedAttempt))}점</b></span>
                 </div>
                 <div className="ans-table">
                   <div className="ans-table-row ans-table-head">

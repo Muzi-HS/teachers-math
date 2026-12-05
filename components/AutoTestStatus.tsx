@@ -1,4 +1,5 @@
 'use client'
+import { preciseAttemptScore, formatScore } from '@/lib/auto-grading'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { ExamAttempt } from '@/lib/auto-grading'
@@ -111,7 +112,7 @@ export default function AutoTestStatus({ test, students, onResults }: {
         ? { background: 'var(--ui-warning-bg)', color: 'var(--ui-warning)' }
         : { background: bg, color: tx3 }
       return <span key={id} className="ats-chip" style={style}>
-        {label} · {a?.submitted_at ? `${a.score}점` : a ? '응시 중' : '미응시'}
+        {label} · {a?.submitted_at ? `${formatScore(preciseAttemptScore(a))}점` : a ? '응시 중' : '미응시'}
       </span>
     })}</div>
     {adding && <AddTestAssigneesModal testId={test.id} students={students} assignedIds={ids} onClose={() => setAdding(false)} onSaved={added => {

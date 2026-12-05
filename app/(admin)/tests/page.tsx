@@ -1,4 +1,5 @@
 'use client'
+import { preciseAttemptScore, roundScore, formatScore } from '@/lib/auto-grading'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -70,6 +71,10 @@ export default function TestsPage() {
       // test_scores 먼저 시도
       const { data: sc } = await supabase.from('test_scores').select('score').eq('test_id', t.id)
       let scoreList = (sc??[]).map(x=>x.score)
+      if (t.auto_grading) {
+        const { data: attempts } = await supabase.from('test_attempts').select('score,earned_points,total_points').eq('test_id', t.id).not('submitted_at', 'is', null)
+        if (attempts?.length) scoreList = attempts.map(preciseAttemptScore)
+      }
 
       if(scoreList.length===0){
         // fallback: record_test_items
@@ -82,7 +87,7 @@ export default function TestsPage() {
         continue
       }
 
-      const avg = Math.round(scoreList.reduce((a,b)=>a+b,0)/scoreList.length)
+      const avg = roundScore(scoreList.reduce((a,b)=>a+b,0)/scoreList.length)
       const max = Math.max(...scoreList)
       const min = Math.min(...scoreList)
       // 7개 구간 분포 (0~100점을 7등분)
@@ -117,7 +122,9 @@ export default function TestsPage() {
 
     if (!error && sc && sc.length > 0) {
       // DB 컬럼명은 correct이지만 화면 곳곳에서 cor로 다루므로 여기서 맞춰준다.
-      setScores(sc.map(row => ({ ...row, cor: (row as { correct: number }).correct })))
+      const { data: attempts } = await supabase.from('test_attempts').select('student_id,score,earned_points,total_points').eq('test_id', testId).not('submitted_at', 'is', null)
+      const preciseScores = new Map((attempts ?? []).map(a => [a.student_id, preciseAttemptScore(a)]))
+      setScores(sc.map(row => ({ ...row, score: preciseScores.get(row.student_id) ?? roundScore(row.score), cor: (row as { correct: number }).correct })))
       return
     }
 
@@ -264,7 +271,7 @@ export default function TestsPage() {
   const visibleScores = curTest?.auto_grading && selectedBatchId !== null
     ? scores.filter(score => batchAssignees.some(row => row.student_id === score.student_id && row.batch_id === selectedBatchId))
     : scores
-  const avg = visibleScores.length ? Math.round(visibleScores.reduce((a,b)=>a+b.score,0)/visibleScores.length) : null
+  const avg = visibleScores.length ? roundScore(visibleScores.reduce((a,b)=>a+b.score,0)/visibleScores.length) : null
   const max = visibleScores.length ? Math.max(...visibleScores.map(x=>x.score)) : null
   const min = visibleScores.length ? Math.min(...visibleScores.map(x=>x.score)) : null
 
@@ -428,8 +435,8 @@ export default function TestsPage() {
                       </div>
                       {hasData?(
                         <div style={{textAlign:'right',flexShrink:0}}>
-                          <div style={{fontSize:13,fontWeight:700,color:gold}}>평균 {stat.avg}점</div>
-                          <div style={{fontSize:11,color:tx3}}>최고 {stat.max} / 최저 {stat.min}</div>
+                          <div style={{fontSize:13,fontWeight:700,color:gold}}>평균 {formatScore(stat.avg)}점</div>
+                          <div style={{fontSize:11,color:tx3}}>최고 {formatScore(stat.max)} / 최저 {formatScore(stat.min)}</div>
                         </div>
                       ):(
                         <span style={{fontSize:12,color:tx3,flexShrink:0}}>성적 미입력</span>
@@ -503,15 +510,15 @@ export default function TestsPage() {
                 <div style={{display:'flex',gap:10,marginBottom:18}}>
                   <div style={{flex:1,background:bg,borderRadius:8,padding:10,textAlign:'center'}}>
                     <p style={{fontSize:10,color:tx3,marginBottom:4}}>평균</p>
-                    <p style={{fontSize:20,fontWeight:700,color:gold,margin:0}}>{avg}점</p>
+                    <p style={{fontSize:20,fontWeight:700,color:gold,margin:0}}>{formatScore(avg ?? 0)}점</p>
                   </div>
                   <div style={{flex:1,background:bg,borderRadius:8,padding:10,textAlign:'center'}}>
                     <p style={{fontSize:10,color:tx3,marginBottom:4}}>최고점</p>
-                    <p style={{fontSize:20,fontWeight:700,color:gr,margin:0}}>{max}점</p>
+                    <p style={{fontSize:20,fontWeight:700,color:gr,margin:0}}>{formatScore(max ?? 0)}점</p>
                   </div>
                   <div style={{flex:1,background:bg,borderRadius:8,padding:10,textAlign:'center'}}>
                     <p style={{fontSize:10,color:tx3,marginBottom:4}}>최저점</p>
-                    <p style={{fontSize:20,fontWeight:700,color:re,margin:0}}>{min}점</p>
+                    <p style={{fontSize:20,fontWeight:700,color:re,margin:0}}>{formatScore(min ?? 0)}점</p>
                   </div>
                 </div>
 
@@ -582,7 +589,7 @@ export default function TestsPage() {
                       <div style={{width:50,textAlign:'center'}}>
                         <span style={{fontSize:11,fontWeight:600,color:pct>=80?gr:pct>=60?'var(--ui-warning)':re}}>{pct}%</span>
                       </div>
-                      <div style={{width:50,textAlign:'right',fontSize:14,fontWeight:700,color:scoreColor(sc.score)}}>{sc.score}점</div>
+                      <div style={{width:50,textAlign:'right',fontSize:14,fontWeight:700,color:scoreColor(sc.score)}}>{formatScore(sc.score)}점</div>
                       {canManageTests&&!curTest.auto_grading&&(
                         <div style={{width:80,display:'flex',gap:4,justifyContent:'flex-end'}}>
                           <button className="bout" style={{padding:'3px 8px',fontSize:11}} onClick={()=>openEditSc(sc)}>수정</button>

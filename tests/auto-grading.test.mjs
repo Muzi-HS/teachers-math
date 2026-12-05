@@ -345,3 +345,14 @@ test('PostgreSQL migration and exam lifecycle', async t => {
     assert.equal((await db.query("select verify_test_student(1,'1234') as ok")).rows[0].ok,true)
   })
 })
+
+
+test('scores recover legacy precision and round to one decimal while preserving adjustments', () => {
+  const { preciseAttemptScore, formatScore } = loadTS('../lib/auto-grading.ts')
+  assert.equal(formatScore(65.74), '65.7')
+  assert.equal(formatScore(65.75), '65.8')
+  assert.equal(formatScore(0), '0.0')
+  assert.equal(preciseAttemptScore({ score: 90, earned_points: 19, total_points: 21 }), 90.5)
+  assert.equal(preciseAttemptScore({ score: 96, earned_points: 19, total_points: 21 }), 96)
+  assert.equal(preciseAttemptScore({ score: 0, earned_points: 0, total_points: 21 }), 0)
+})

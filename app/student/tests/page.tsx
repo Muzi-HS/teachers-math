@@ -1,4 +1,5 @@
 'use client'
+import { preciseAttemptScore, formatScore } from '@/lib/auto-grading'
 /* eslint-disable react-hooks/purity -- Clock reads only run in event/response handlers and timer callbacks, never during render. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
@@ -264,7 +265,7 @@ export default function StudentTestsPage() {
             <strong style={{ fontSize: 14.5 }}>{test.name}</strong>
             <p style={{ margin: '3px 0 0', color: 'var(--ui-text-2)', fontSize: 12.5 }}>{test.batch_name} · {test.date} · {test.total}문항</p>
             <span className="exam-badge" style={done ? { background: 'var(--ui-success-bg)', color: 'var(--ui-success)' } : started ? { background: 'var(--ui-warning-bg)', color: 'var(--ui-warning)' } : { background: 'var(--ui-bg)', color: 'var(--ui-text-3)' }}>
-              {done ? `제출 완료 · ${test.attempt!.score}점` : started ? '응시 시작됨' : test.answer_entry_open ? '답안 입력 가능' : '답안 입력 대기'}
+              {done ? `제출 완료 · ${formatScore(preciseAttemptScore(test.attempt!))}점` : started ? '응시 시작됨' : test.answer_entry_open ? '답안 입력 가능' : '답안 입력 대기'}
             </span>
           </div>
           <button className="exam-primary" disabled={busy || (!test.answer_entry_open && !test.attempt)} onClick={() => open(test)}>{done ? '결과 보기' : started ? '이어서 입력' : test.answer_entry_open ? '답안 입력' : '입력 대기'}</button>
@@ -272,7 +273,7 @@ export default function StudentTestsPage() {
       })}
     </> : finished ? <section className="exam-card exam-result">
       <span className="exam-result-badge">제출 완료</span>
-      <p className="exam-result-score">{active.attempt.score}점</p>
+      <p className="exam-result-score">{formatScore(preciseAttemptScore(active.attempt))}점</p>
       <p style={{ color: 'var(--ui-text-2)' }}>정답 {active.attempt.cor}/{active.questions.length}개 · 획득 배점 {active.attempt.earned_points}/{active.attempt.total_points}점</p>
       <p style={{ color: 'var(--ui-text-3)', fontSize: 12 }}>점수는 100점 만점으로 환산되어 저장되었습니다.</p>
       {active.review_error && <p className="exam-error" role="alert">{active.review_error}</p>}

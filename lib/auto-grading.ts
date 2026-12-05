@@ -34,3 +34,21 @@ export function isAnswerCorrect(q: GradedQuestion, submitted: string | number[] 
   if (typeof submitted !== 'string' || typeof q.correctAnswer !== 'string') return false
   return submitted.trim() === q.correctAnswer
 }
+
+// Recover decimal precision for legacy integer grades while preserving score adjustments.
+export function preciseAttemptScore(attempt: Pick<ExamAttempt, 'score' | 'earned_points' | 'total_points'>): number {
+  const { score, earned_points: earned, total_points: total } = attempt
+  if (earned != null && total != null && total > 0) {
+    const raw = earned / total * 100
+    if (score == null || score === Math.round(raw)) return roundScore(raw)
+  }
+  return roundScore(score ?? 0)
+}
+
+export function roundScore(score: number): number {
+  return Math.round((score + Number.EPSILON) * 10) / 10
+}
+
+export function formatScore(score: number): string {
+  return roundScore(score).toFixed(1)
+}
