@@ -50,3 +50,23 @@ test('student statuses retain records and update enrollment totals', async t => 
   await db.exec("SET ROLE authenticated")
   await assert.rejects(db.query('SELECT activate_due_students()'),/permission denied/)
 })
+
+test('withdrawal clears all class assignments and readmission allows a fresh assignment', async t => {
+  const db = new PGlite()
+  t.after(() => db.close())
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated;
+    CREATE TABLE students(id int PRIMARY KEY, enrollment_status text);
+    CREATE TABLE class_students(class_id int, student_id int REFERENCES students);
+    INSERT INTO students VALUES (1,'withdrawn'), (2,'enrolled'), (3,'prospective');
+    INSERT INTO class_students VALUES (10,1), (10,2), (20,2), (20,3);`)
+  await db.exec(readFileSync(new URL('../supabase/withdrawn_student_class_memberships_migration.sql', import.meta.url), 'utf8'))
+  const roster = async () => (await db.query('SELECT student_id FROM class_students ORDER BY student_id')).rows.map(row => row.student_id)
+  assert.deepEqual(await roster(), [2,2,3])
+  await db.exec("UPDATE students SET enrollment_status = 'withdrawn' WHERE id = 2")
+  assert.deepEqual(await roster(), [3])
+  await assert.rejects(db.exec('INSERT INTO class_students VALUES (10,2)'), /퇴원생/)
+  await db.exec("UPDATE students SET enrollment_status = 'enrolled' WHERE id = 2")
+  assert.deepEqual(await roster(), [3])
+  await db.exec('INSERT INTO class_students VALUES (10,2)')
+  assert.deepEqual(await roster(), [2,3])
+})

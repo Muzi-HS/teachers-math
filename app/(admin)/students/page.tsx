@@ -323,7 +323,7 @@ export default function StudentsPage() {
     const student = students.find(s => s.id === id)
     if (!student || role !== 'admin') return
     if (!student.is_test) {
-      if (!confirm(`${name} 학생을 퇴원생으로 변경하시겠습니까? 학생 자료는 보관됩니다.`)) return
+      if (!confirm(`${name} 학생을 퇴원생으로 변경하시겠습니까? 배정된 모든 반에서 제외되며 기존 학생 자료는 보관됩니다.`)) return
       const { error } = await supabase.from('students').update({ enrollment_status: 'withdrawn' }).eq('id', id)
       if (error) return toast('퇴원 처리 실패: ' + error.message, false)
       setDetailStu(null)

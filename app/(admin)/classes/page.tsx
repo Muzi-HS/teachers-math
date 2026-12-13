@@ -158,7 +158,7 @@ export default function ClassesPage() {
     }
     const [{ data: c }, { data: s }, { data: cs }, { data: rc }, { data: t }] = await Promise.all([
       supabase.from('classes').select('*').order('name'),
-      supabase.from('students').select('id,name,birth_year,school,parent_phone').order('name'),
+      supabase.from('students').select('id,name,birth_year,school,parent_phone').neq('enrollment_status', 'withdrawn').order('name'),
       supabase.from('class_students').select('class_id,student_id'),
       supabase.from('records').select('student_id,class_id').eq('is_draft', false),
       supabase.from('tests').select('id,name,date,total,is_archived').order('date', { ascending: false }),
