@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { attendanceOptions, type AttendanceStatus } from '@/lib/record-attendance'
 import { kstDateStr } from '@/lib/kst'
-import { IconChat, IconBook, IconPencil, IconX } from '@/components/icons'
+import { IconChat, IconBook, IconCheck, IconClipboard, IconPencil, IconX } from '@/components/icons'
 import AutoGrowTextarea from '@/components/AutoGrowTextarea'
 import { useMobileMode } from '@/context/MobileModeContext'
 import { useAuth } from '@/context/AuthContext'
@@ -215,7 +215,6 @@ export default function ClassBulkRecordModal({
       }
       return next
     })
-    toast(`선택한 학생 ${bulkCheckedSids.length}명에게 숙제 없음을 적용했습니다.`)
   }
 
   function applyBulkField(field: 'content' | 'homework' | 'feedback', value: string, label: string) {
@@ -328,6 +327,7 @@ export default function ClassBulkRecordModal({
   }
 
   const bulkCheckedSids = students.map(s => s.id).filter(sid => bulkChks[sid])
+  const allNoHomework = bulkCheckedSids.length > 0 && bulkCheckedSids.every(sid => bulkForms[sid]?.hw_rate_na)
   // 학생 1명(개별 수정)일 때는 여러 명을 나란히 보여주기 위한 폭이 필요 없으므로 좁게 고정
   const isSingleStudent = students.length <= 1
 
@@ -350,6 +350,15 @@ export default function ClassBulkRecordModal({
     .bcr-fdv{font-size:11px;font-weight:600;color:${tx3};letter-spacing:1px;margin:16px 0 10px;padding-bottom:7px;border-bottom:1px solid ${bd};}
     .bcr-bout{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid ${bd};background:transparent;color:${tx2};font-family:inherit;}
     .bcr-bout:hover{border-color:${navy};color:${navy};}
+    .bcr-bulk-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding-bottom:10px;border-bottom:1px solid ${bd};}
+    .bcr-bulk-heading h3{display:flex;align-items:baseline;gap:8px;margin:0;color:${tx};font-size:14px;font-weight:700;}
+    .bcr-bulk-heading small{color:${tx2};font-size:12px;font-weight:400;}
+    .bcr-no-homework{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:6px 12px;border:1px solid ${bd};border-radius:8px;background:#fff;color:${navy};line-height:1.4;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+    .bcr-no-homework:hover:enabled{background:${navyM};border-color:${navy};}
+    .bcr-no-homework:focus-visible{outline:2px solid ${navy};outline-offset:2px;}
+    .bcr-no-homework:disabled{cursor:default;color:${tx3};}
+    .bcr-no-homework[data-applied=true]{color:${gr};border-color:var(--ui-success-border);background:${gbg};}
+    @media (pointer:coarse){.bcr-no-homework{min-height:44px;}}
     .bcr-bdng{display:inline-flex;align-items:center;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;border:none;background:var(--ui-danger-bg);color:${re};font-family:inherit;}
     .bcr-bprim{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;background:${navy};color:#fff;font-family:inherit;}
     .bcr-bprim:hover{background:var(--ui-primary-hover);}
@@ -415,26 +424,30 @@ export default function ClassBulkRecordModal({
 
           {/* 일괄 작성 — 수업 내용/숙제/피드백을 선택된 학생 전원에게 한 번에 반영 */}
           <div style={{ background: bg, borderRadius: 8, padding: 12, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button type="button" className="bcr-bout" style={{ alignSelf: 'flex-start' }}
-              disabled={loading || saving || !bulkCheckedSids.length} onClick={applyNoHomework}>
-              일괄 숙제 없음 적용
-            </button>
+            <div className="bcr-bulk-heading">
+              <h3>일괄 작성 <small>선택 {bulkCheckedSids.length}명</small></h3>
+              <button type="button" className="bcr-no-homework" data-applied={allNoHomework}
+                disabled={loading || saving || !bulkCheckedSids.length || allNoHomework} onClick={applyNoHomework}>
+                {allNoHomework ? <IconCheck size={15} /> : <IconClipboard size={15} />}
+                {allNoHomework ? '숙제 없음 적용됨' : '숙제 없음 일괄 적용'}
+              </button>
+            </div>
             <div>
-              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconBook size={12} /> 수업 내용(진도) 일괄 작성</span> <span style={{ color: tx3, fontWeight: 400 }}>(선택된 학생 전원에게 동일하게 입력됩니다)</span></label>
+              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconBook size={12} /> 수업 내용(진도)</span></label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <AutoGrowTextarea className="bcr-fi" rows={2} minHeight={56} style={{ background: '#fff' }} value={bulkContentText} onChange={e => setBulkContentText(e.target.value)} placeholder="예) 이차함수 그래프 변환 (p.45~52)" />
                 <button type="button" className="bcr-bout" style={{ flexShrink: 0, alignSelf: 'flex-start' }} onClick={() => applyBulkField('content', bulkContentText, '수업 내용')}>일괄작성</button>
               </div>
             </div>
             <div>
-              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconPencil size={12} /> 숙제 일괄 작성</span> <span style={{ color: tx3, fontWeight: 400 }}>(선택된 학생 전원에게 동일하게 입력됩니다)</span></label>
+              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconPencil size={12} /> 숙제</span></label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <AutoGrowTextarea className="bcr-fi" rows={2} minHeight={56} style={{ background: '#fff' }} value={bulkHomeworkText} onChange={e => setBulkHomeworkText(e.target.value)} placeholder="예) 교재 p.53~55 연습문제 1~10번" />
                 <button type="button" className="bcr-bout" style={{ flexShrink: 0, alignSelf: 'flex-start' }} onClick={() => applyBulkField('homework', bulkHomeworkText, '숙제')}>일괄작성</button>
               </div>
             </div>
             <div>
-              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconChat size={12} /> 피드백 일괄 작성</span> <span style={{ color: tx3, fontWeight: 400 }}>(선택된 학생 전원의 개별 피드백에 동일하게 입력됩니다)</span></label>
+              <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconChat size={12} /> 피드백</span></label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <AutoGrowTextarea className="bcr-fi" rows={3} minHeight={76} style={{ background: '#fff' }} value={bulkFeedbackText} onChange={e => setBulkFeedbackText(e.target.value)} placeholder="예) 이번 주 전반적으로 집중도가 좋았습니다." />
                 <button type="button" className="bcr-bout" style={{ flexShrink: 0, alignSelf: 'flex-start' }} onClick={() => applyBulkField('feedback', bulkFeedbackText, '피드백')}>일괄작성</button>
