@@ -58,7 +58,6 @@ export default function RecordsPage() {
   const [assignedClassIds, setAssignedClassIds] = useState<Set<number> | null>(null)
   const [assignmentError, setAssignmentError] = useState('')
   const [tests,    setTests]    = useState<Test[]>([])
-  const [csMap,    setCsMap]    = useState<Record<number, number>>({})
   const [clsStudentsMap, setClsStudentsMap] = useState<Record<number, number[]>>({}) // class_id → student_ids[]
   const [llYear,   setLlYear]   = useState(kstNow().getFullYear())
   const [llMonth,  setLlMonth]  = useState(kstNow().getMonth())
@@ -69,7 +68,6 @@ export default function RecordsPage() {
   const [dayRecs,  setDayRecs]  = useState<Rec[]>([])
   const [unsentOnly, setUnsentOnly] = useState(false)
   const [selectedClassIds, setSelectedClassIds] = useState<Set<number>>(new Set())
-  const [bulkSendState, setBulkSendState] = useState<{ date: string; clicked: Set<number>; error: boolean } | null>(null)
   const [comments, setComments] = useState<RecordComment[]>([])
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({})
   const [sendingCommentId, setSendingCommentId] = useState<number | null>(null)
@@ -82,21 +80,19 @@ export default function RecordsPage() {
 
   const searchParams = useSearchParams()
   const dateParamHandled = useRef(false)
+  const currentDate = useRef(selDate)
+  const dayRequest = useRef(0)
 
   function toast(msg: string, ok = true) { setNotif({ msg, ok }); setTimeout(() => setNotif(null), 3000) }
 
   useEffect(() => { if (role) fetchBase() }, [role]) // eslint-disable-line react-hooks/exhaustive-deps
   // These refresh helpers read the selected month/date; rerun only when that selection changes.
   useEffect(() => { if (role === 'admin' || assignedClassIds) fetchMonthDates() }, [llYear, llMonth, role, assignedClassIds]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (role === 'admin' || assignedClassIds) fetchDayRecs() }, [selDate, role, assignedClassIds]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    let cancelled = false
-    supabase.from('class_bulk_sends').select('class_key').eq('date', selDate).then(({ data, error }) => {
-      if (!cancelled) setBulkSendState({ date: selDate, clicked: new Set((data ?? []).map(row => row.class_key)), error: !!error })
-    })
-    return () => { cancelled = true }
-  }, [selDate])
-
+    currentDate.current = selDate
+    if (role === 'admin' || assignedClassIds) void fetchDayRecs()
+    return () => { dayRequest.current++ }
+  }, [selDate, role, assignedClassIds]) // eslint-disable-line react-hooks/exhaustive-deps
   // 대시보드 등에서 ?date=YYYY-MM-DD 로 들어온 경우 해당 날짜로 바로 이동
   useEffect(() => {
     if (dateParamHandled.current) return
@@ -138,14 +134,11 @@ export default function RecordsPage() {
     setStudents(role === 'admin' ? (s ?? []) : (s ?? []).filter(item => visibleStudentIds.has(item.id)))
     setClasses(visibleClasses)
     setTests(t ?? [])
-    const map: Record<number, number> = {}
     const clsMap: Record<number, number[]> = {}
     for (const r of visibleMemberships) {
-      map[r.student_id] = r.class_id
       if (!clsMap[r.class_id]) clsMap[r.class_id] = []
       clsMap[r.class_id].push(r.student_id)
     }
-    setCsMap(map)
     setClsStudentsMap(clsMap)
     setAssignedClassIds(allowedIds)
   }
@@ -174,6 +167,8 @@ export default function RecordsPage() {
   }
 
   async function fetchDayRecs() {
+    if (selDate !== currentDate.current) return
+    const request = ++dayRequest.current
     if (role !== 'admin' && !assignedClassIds?.size) {
       setDayRecs([])
       setComments([])
@@ -189,6 +184,7 @@ export default function RecordsPage() {
       .eq('date', selDate)
       .eq('is_draft', false)
       .order('student_id')
+    if (request !== dayRequest.current) return
     const recs = role === 'admin' ? fetchedRecs : (fetchedRecs ?? [])
       .filter(r => r.class_id != null && assignedClassIds?.has(r.class_id))
 
@@ -211,6 +207,8 @@ export default function RecordsPage() {
         .in('id', testIds)
       for (const t of (testsData ?? [])) testsMap[t.id] = t.name
     }
+
+    if (request !== dayRequest.current) return
 
     // 4. record_id별로 그룹화
     type TestItemRow = { id: number; test_id: number; t_total: number; t_cor: number; t_score: number; tests: { name: string } | null }
@@ -362,16 +360,14 @@ export default function RecordsPage() {
     setPushing(true)
     const sendDate = selDate
     try {
-      const { data, error } = await supabase.rpc('release_class_records', {
+      const { data, error } = await supabase.rpc('release_pending_class_records', {
         p_date: sendDate, p_class_id: clsId,
       })
       if (error) throw error
       const releasedIds = new Set<number>(data ?? [])
       setDayRecs(rs => rs.map(r => releasedIds.has(r.id) ? { ...r, released_to_parent: true } : r))
-      setBulkSendState(previous => previous?.date === sendDate
-        ? { ...previous, clicked: new Set([...previous.clicked, clsId ?? 0]) }
-        : previous)
-      toast(`일괄 발송 완료 · ${releasedIds.size}명의 수업기록을 학부모가 볼 수 있습니다.`)
+      toast(releasedIds.size ? `수업기록 ${releasedIds.size}건을 공개했습니다.` : '새로 공개할 수업기록이 없습니다.')
+      await fetchDayRecs()
       // 공개 후 알림을 시도한다. 알림 미등록/차단/실패는 발송 완료에 영향을 주지 않는다.
       for (const r of dayRecs) {
         if (releasedIds.has(r.id) && !r.released_to_parent) await sendPushForRecord(r)
@@ -391,8 +387,9 @@ export default function RecordsPage() {
     setPushingOneId(recId)
     try {
       const { data, error } = await supabase.from('records')
-        .update({ released_to_parent: true }).eq('id', r.id).eq('is_draft', false).select('id').single()
-      if (error || !data) throw error ?? new Error('Record not updated')
+        .update({ released_to_parent: true }).eq('id', r.id).eq('is_draft', false).eq('released_to_parent', false).select('id').maybeSingle()
+      if (error) throw error
+      if (!data) { await fetchDayRecs(); return }
       setDayRecs(rs => rs.map(rec => rec.id === r.id ? { ...rec, released_to_parent: true } : rec))
       toast('발송 완료 · 학부모가 수업기록을 볼 수 있습니다.')
       await sendPushForRecord(r)
@@ -410,7 +407,6 @@ export default function RecordsPage() {
   const today = todayStr()
 
   // 반별 그룹핑 (달력 날짜 기준)
-  function recClsId(r: Rec) { return r.class_id ?? (csMap[r.student_id] ?? null) }
   // 확인 여부와 무관하게 학부모 의견이 남겨진 카드는 계속 강조/맨 앞 정렬 유지
   function isHighlighted(r: Rec) { return !!r.parent_comment }
   const commentsByRecord = groupCommentsByRecord(comments)
@@ -418,13 +414,14 @@ export default function RecordsPage() {
     const groups: { classId: number | null; cls: Class_ | null; recs: Rec[] }[] = []
     const seen = new Set<number | null>()
     for (const r of dayRecs) {
-      const clsId = recClsId(r)
+      if (r.date !== selDate) continue
+      const clsId = r.class_id
       if (role !== 'admin' && (clsId === null || !assignedClassIds?.has(clsId))) continue
       if (!seen.has(clsId)) {
         seen.add(clsId)
         const cls = clsId !== null ? (classes.find(c => c.id === clsId) ?? null) : null
         // 학부모 의견이 남은 카드를 그 반 안에서 맨 앞으로, 그 외에는 학생 이름순 정렬
-        const recsForCls = dayRecs.filter(rec => recClsId(rec) === clsId)
+        const recsForCls = dayRecs.filter(rec => rec.class_id === clsId)
           .slice()
           .sort((a, b) => {
             const hl = Number(isHighlighted(b)) - Number(isHighlighted(a))
@@ -442,11 +439,10 @@ export default function RecordsPage() {
     )
   })()
 
-  const bulkStatusReady = bulkSendState?.date === selDate && !bulkSendState.error
   const classFilteredGroups = selectedClassIds.size === 0
     ? clsGroups
     : clsGroups.filter(group => selectedClassIds.has(group.classId ?? 0))
-  const unsentGroups = bulkStatusReady ? classFilteredGroups.filter(group => !bulkSendState.clicked.has(group.classId ?? 0)) : []
+  const unsentGroups = classFilteredGroups.filter(group => group.recs.some(r => !r.released_to_parent))
   const visibleGroups = unsentOnly ? unsentGroups : classFilteredGroups
 
   const css = `
@@ -607,11 +603,10 @@ export default function RecordsPage() {
           {!loading && dayRecs.length > 0 && (
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: navy, cursor: 'pointer' }}>
-                <input type="checkbox" checked={unsentOnly} disabled={!bulkStatusReady} onChange={e => setUnsentOnly(e.target.checked)} />
-                미발송 반만 보기 {bulkStatusReady && `(${unsentGroups.length}개)`}
+                <input type="checkbox" checked={unsentOnly} onChange={e => setUnsentOnly(e.target.checked)} />
+                미발송 반만 보기 {`(${unsentGroups.length}개)`}
               </label>
-              <p style={{ fontSize: 11, color: tx3, margin: '6px 0 0' }}>선택한 날짜에 ‘일괄 발송’ 버튼을 누르지 않은 반만 표시합니다. 발송 완료는 학부모에게 기록을 공개한 상태이며, 푸시 알림 수신 여부는 무관합니다.</p>
-              {!bulkStatusReady && <p role="status" style={{ fontSize: 12, color: tx3 }}>{bulkSendState?.date === selDate && bulkSendState.error ? '일괄 발송 상태를 불러오지 못했습니다. 새로고침해주세요.' : '일괄 발송 상태 확인 중...'}</p>}
+              <p style={{ fontSize: 11, color: tx3, margin: '6px 0 0' }}>미공개 수업기록이 남아 있는 반을 표시합니다. 발송 완료는 학부모에게 기록을 공개한 상태이며, 푸시 알림 수신 여부는 무관합니다.</p>
             </div>
           )}
           {loading ? (
@@ -623,10 +618,10 @@ export default function RecordsPage() {
             </div>
           ) : (
             <div>
-            {unsentOnly && bulkStatusReady && visibleGroups.length === 0 && <p style={{ textAlign: 'center', padding: '24px 0', color: tx3, fontSize: 13 }}>선택한 날짜의 모든 반에서 일괄 발송을 실행했습니다.</p>}
+            {unsentOnly && visibleGroups.length === 0 && <p style={{ textAlign: 'center', padding: '24px 0', color: tx3, fontSize: 13 }}>선택한 범위에 미공개 수업기록이 없습니다.</p>}
             {!unsentOnly && selectedClassIds.size > 0 && visibleGroups.length === 0 && <p style={{ textAlign: 'center', padding: '24px 0', color: tx3, fontSize: 13 }}>선택한 반의 수업 기록이 없습니다.</p>}
             {visibleGroups.map(({ classId, cls: clsG, recs: clsRecs }) => {
-              const clsAlreadySent = bulkSendState?.clicked.has(classId ?? 0) ?? false
+              const clsAlreadySent = clsRecs.every(r => r.released_to_parent)
               return (
               <div key={classId ?? 'none'} style={{ marginBottom: 20 }}>
                 {/* 반별 헤더 + 일괄 푸시 버튼 */}
@@ -634,21 +629,21 @@ export default function RecordsPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 13, fontWeight: 700, color: navy }}>{clsG?.name ?? (classId == null ? '반 미지정' : `반 정보 없음 (${classId})`)}</span>
                     <span className="badge" style={{ background: navyM, color: navy }}>{clsRecs.length}명</span>
-                    {bulkStatusReady && !clsAlreadySent && (
+                    {!clsAlreadySent && (
                       <span className="badge" style={{ background: 'var(--ui-warning-bg)', color: gold }}>
-                        일괄 발송 전
+                        미발송 {clsRecs.filter(r => !r.released_to_parent).length}건
                       </span>
                     )}
-                    {bulkStatusReady && clsAlreadySent && (
-                      <span className="badge" style={{ background: gbg, color: gr }}>일괄 발송 완료</span>
+                    {clsAlreadySent && (
+                      <span className="badge" style={{ background: gbg, color: gr }}>발송 완료</span>
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {clsG && <button className="bout" onClick={() => setBulkModalClsId(clsG.id)}>일괄 수정</button>}
                     <button className="bgrn"
                       onClick={() => sendPushByClass(classId)}
-                      disabled={pushing || pushingOneId !== null || !bulkStatusReady || clsAlreadySent}
-                      style={{ opacity: pushing || pushingOneId !== null || !bulkStatusReady || clsAlreadySent ? 0.5 : 1 }}>
+                      disabled={pushing || pushingOneId !== null || clsAlreadySent}
+                      style={{ opacity: pushing || pushingOneId !== null || clsAlreadySent ? 0.5 : 1 }}>
                       {pushing ? '발송 중...' : clsAlreadySent ? '발송 완료' : '일괄 발송'}
                     </button>
                   </div>
@@ -656,7 +651,7 @@ export default function RecordsPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: mobileMode ? '1fr' : 'repeat(auto-fill, minmax(300px, 1fr))', gap: mobileMode ? 10 : 14 }}>
                 {clsRecs.map(r => {
                 const stu = students.find(s => s.id === r.student_id)
-                const cls = classes.find(c => c.id === recClsId(r))
+                const cls = classes.find(c => c.id === r.class_id)
                 const tItems = r.record_test_items ?? []
                 return (
                   <div key={r.id} className="rc" style={isHighlighted(r) ? { border: `2px solid ${hlYellow}` } : undefined}>
@@ -845,8 +840,8 @@ export default function RecordsPage() {
       {/* ══ 개별 수정 (반관리·수업기록이 공유하는 동일한 작성 모달) ══ */}
       {singleEditRec && (
         <ClassBulkRecordModal
-          classId={recClsId(singleEditRec)}
-          className={classes.find(c => c.id === recClsId(singleEditRec))?.name ?? ''}
+          classId={singleEditRec.class_id}
+          className={classes.find(c => c.id === singleEditRec.class_id)?.name ?? ''}
           title={`${students.find(s => s.id === singleEditRec.student_id)?.name ?? '학생'} 수업기록 수정`}
           students={(() => {
             const s = students.find(x => x.id === singleEditRec.student_id)

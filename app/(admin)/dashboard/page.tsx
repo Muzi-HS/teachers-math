@@ -14,7 +14,7 @@ import Badge from '@/components/ui/Badge'
 import PageHeader from '@/components/ui/PageHeader'
 import Button from '@/components/ui/Button'
 
-type Class_   = { id:number; name:string; days:string; time:string }
+type Class_   = { id:number; name:string; days:string; time:string; active:boolean | null }
 type Student  = { id:number; name:string; is_test:boolean; enrollment_status:string }
 type InqMsg   = { id:number; parent_id:number; content:string; created_at:string }
 type UnreadRecComment = { id:number; student_id:number; date:string; parent_comment:string; parent_comment_at:string; parent_comment_read_at:string|null }
@@ -58,21 +58,35 @@ export default function DashboardPage(){
   }
 
   useEffect(() => {
-    let cancelled = false
-    loadPendingClassSends().then(rows => {
-      if (!cancelled) setPendingClasses(rows)
-    }).catch(() => {
-      if (!cancelled) setPendingError(true)
-    }).finally(() => {
-      if (!cancelled) setPendingLoading(false)
-    })
-    return () => { cancelled = true }
+    let version = 0
+    async function refresh() {
+      if (document.hidden) return
+      const request = ++version
+      try {
+        const rows = await loadPendingClassSends()
+        if (request === version) { setPendingClasses(rows); setPendingError(false) }
+      } catch {
+        if (request === version) setPendingError(true)
+      } finally {
+        if (request === version) setPendingLoading(false)
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 60000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      version++
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   async function fetchAll(){
     setLoading(true)
     const [{ data:cls },{ data:cs },{ data:stu },{ data:inq, count:inqCount },{ data:par },{ data:comments },{ data:att }] = await Promise.all([
-      supabase.from('classes').select('id,name,days,time').order('name'),
+      supabase.from('classes').select('id,name,days,time,active').order('name'),
       supabase.from('class_students').select('class_id,student_id'),
       supabase.from('students').select('id,name,is_test,enrollment_status'),
       supabase.from('staff_inquiry_messages').select('id,parent_id,content,created_at',{count:'exact'}).eq('sender_type','parent').eq('is_read',false).order('created_at',{ascending:false}).limit(10),
@@ -112,7 +126,7 @@ export default function DashboardPage(){
     const match = time?.match(/(\d{1,2}):(\d{2})/)
     return match ? Number(match[1]) * 60 + Number(match[2]) : Infinity
   }
-  const todayClasses = classes.filter(c => (c.days??'').includes(todayDow))
+  const todayClasses = classes.filter(c => c.active !== false && (c.days??'').includes(todayDow))
     .sort((a, b) => startMinutes(a.time) - startMinutes(b.time) || a.name.localeCompare(b.name, 'ko'))
 
   function goToClassDetail(classId: number){
@@ -254,7 +268,7 @@ export default function DashboardPage(){
             {pendingResetting ? '초기화 중...' : '초기화'}
           </Button>
         </div>
-        <p style={{ fontSize: 11, color: 'var(--ui-text-3)', margin: '0 0 10px' }}>수업기록이 있고 &apos;일괄 발송&apos; 버튼을 누르지 않은 반입니다. 초기화하면 현재 항목을 목록에서 비우며 새 수업기록은 다시 표시됩니다.</p>
+        <p style={{ fontSize: 11, color: 'var(--ui-text-3)', margin: '0 0 10px' }}>미공개 수업기록이 남아 있는 운영 중인 반과 반 미지정 기록입니다. 초기화하면 현재 항목을 목록에서 비우며 새 수업기록은 다시 표시됩니다.</p>
         {pendingResetError && <p role="alert" style={{ fontSize: 13, color: 'var(--ui-danger)' }}>목록 초기화에 실패했습니다. 다시 시도해주세요.</p>}
         {pendingLoading ? <p style={{ fontSize: 13, color: 'var(--ui-text-3)' }}>불러오는 중...</p>
           : pendingError ? <p role="alert" style={{ fontSize: 13, color: 'var(--ui-danger)' }}>미발송 반 목록을 불러오지 못했습니다. 새로고침해주세요.</p>
@@ -264,7 +278,7 @@ export default function DashboardPage(){
               <button key={`${row.date}-${row.class_id ?? 0}`} className="schedule-row" onClick={() => router.push(`/records?date=${row.date}&unsent=1`)} style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid var(--ui-border)', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
                 <span style={{ color: 'var(--ui-text-2)', fontSize: 12 }}>{row.date}</span>
                 <span style={{ flex: 1, color: 'var(--ui-primary)', fontSize: 13, fontWeight: 600 }}>{classes.find(c => c.id === row.class_id)?.name ?? '반 미지정'}</span>
-                <span style={{ color: 'var(--ui-danger)', fontSize: 11 }}>일괄 발송 전 →</span>
+                <span style={{ color: 'var(--ui-danger)', fontSize: 11 }}>미발송 {row.record_count}건 →</span>
               </button>
             ))}
           </div>}

@@ -289,13 +289,18 @@ export default function ClassesPage() {
   }
   async function delCls(id: number, name: string) {
     if (!confirm(`"${name}" 반을 삭제하시겠습니까?`)) return
-    await supabase.from('classes').delete().eq('id', id)
+    const { error } = await supabase.from('classes').delete().eq('id', id).select('id').single()
+    if (error) {
+      toast(['23503', '23001'].includes(error.code) ? '연결된 기록이 있어 삭제할 수 없습니다. 운영을 종료하려면 반을 비활성화해주세요.' : '반을 삭제하지 못했습니다.', false)
+      return
+    }
     if (detailCls?.id === id) { setDetailCls(null); setView('list') }
     toast(name + ' 삭제됨', false); await fetchAll()
   }
   async function toggleClsActive(cls: Class) {
     const next = !(cls.active ?? true)
-    await supabase.from('classes').update({ active: next }).eq('id', cls.id)
+    const { error } = await supabase.from('classes').update({ active: next }).eq('id', cls.id).select('id').single()
+    if (error) { toast('반 운영 상태를 변경하지 못했습니다.', false); return }
     toast(cls.name + (next ? ' 활성화됨' : ' 비활성화됨'), next)
     await fetchAll()
   }
