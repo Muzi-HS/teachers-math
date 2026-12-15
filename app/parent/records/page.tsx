@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { useParentChild } from '../layout'
 import { IconArrowUp, IconInbox, IconSend, IconPencil } from '@/components/icons'
-import { RecordComment, groupCommentsByRecord } from '@/lib/records'
+import { ungradedHomeworkLabel, RecordComment, groupCommentsByRecord } from '@/lib/records'
 import TestResultCard from '@/components/TestResultCard'
 import HomeworkStatsView from '@/components/HomeworkStatsView'
 import TodayClassBanner from '@/components/TodayClassBanner'
@@ -254,7 +254,7 @@ export default function ParentRecords() {
                     <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 정답률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                       {r.hw_cor < 0
-                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>채점 안함</p>
+                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>{ungradedHomeworkLabel(r.hw_rate)}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_cor), margin: 0, lineHeight: 1, whiteSpace: 'nowrap' }}>{r.hw_cor}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
                       {r.hw_cor >= 0 && (

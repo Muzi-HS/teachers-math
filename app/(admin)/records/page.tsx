@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { kstDateStr, kstNow } from '@/lib/kst'
 import ClassBulkRecordModal from '@/components/ClassBulkRecordModal'
 import { IconBook, IconSend } from '@/components/icons'
-import { isUnreadParentComment, RecordComment, groupCommentsByRecord } from '@/lib/records'
+import { ungradedHomeworkLabel, isUnreadParentComment, RecordComment, groupCommentsByRecord } from '@/lib/records'
 import { useMobileMode } from '@/context/MobileModeContext'
 import { navy, navyDk, navyM, gold, goldL, bg, bd, tx, tx2, tx3, re, rbg, gr, gbg } from '@/lib/ui-tokens'
 import AdminTestResultCard from '@/components/AdminTestResultCard'
@@ -712,7 +712,7 @@ export default function RecordsPage() {
                     <p className="hwg-lb">숙제 정답률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                       {r.hw_cor < 0
-                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>채점 안함</p>
+                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>{ungradedHomeworkLabel(r.hw_rate)}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_cor), margin: 0, lineHeight: 1, whiteSpace: 'nowrap' }}>{r.hw_cor}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
                       {r.hw_cor >= 0 && (

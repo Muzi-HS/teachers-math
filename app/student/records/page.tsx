@@ -1,4 +1,5 @@
 'use client'
+import { ungradedHomeworkLabel } from '@/lib/records'
 import { attendanceLabel, type AttendanceStatus } from '@/lib/record-attendance'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -170,7 +171,7 @@ export default function StudentRecords() {
                     <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 정답률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                       {r.hw_cor < 0
-                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>채점 안함</p>
+                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>{ungradedHomeworkLabel(r.hw_rate)}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_cor), margin: 0, lineHeight: 1, whiteSpace: 'nowrap' }}>{r.hw_cor}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
                       {r.hw_cor >= 0 && (

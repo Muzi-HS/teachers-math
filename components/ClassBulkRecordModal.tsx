@@ -152,8 +152,8 @@ export default function ClassBulkRecordModal({
         released[r.student_id] = !!r.released_to_parent
         forms[r.student_id] = {
           student_id: r.student_id, content: r.content ?? '', homework: r.homework ?? '',
-          hw_rate: r.hw_rate < 0 ? 0 : r.hw_rate, hw_cor: r.hw_cor < 0 ? 0 : r.hw_cor,
-          hw_rate_na: r.hw_rate === -1, hw_not_submitted: r.hw_rate === -2, hw_cor_na: r.hw_cor < 0,
+          hw_rate: r.hw_rate < 0 ? 0 : r.hw_rate, hw_cor: r.hw_cor < 0 ? '' : r.hw_cor,
+          hw_rate_na: r.hw_rate === -1, hw_not_submitted: r.hw_rate === -2, hw_cor_na: r.hw_rate >= 0 && r.hw_cor < 0,
           attitude: r.attitude ?? 10, attendance_status: r.attendance_status ?? (r.late ? 'late' : 'on_time'), late: r.late, has_test: r.has_test,
           testItems: itemsByRec[r.id] ?? [], feedback: r.feedback ?? '',
         }
@@ -207,6 +207,17 @@ export default function ClassBulkRecordModal({
     setBulkForms(p => { const items = [...(p[sid]?.testItems || [])]; items.splice(idx, 1); return { ...p, [sid]: { ...p[sid], testItems: items } } })
   }
 
+  function applyNoHomework() {
+    setBulkForms(previous => {
+      const next = { ...previous }
+      for (const sid of bulkCheckedSids) {
+        next[sid] = { ...(previous[sid] || BLANK_REC(sid)), hw_rate_na: true, hw_not_submitted: false }
+      }
+      return next
+    })
+    toast(`선택한 학생 ${bulkCheckedSids.length}명에게 숙제 없음을 적용했습니다.`)
+  }
+
   function applyBulkField(field: 'content' | 'homework' | 'feedback', value: string, label: string) {
     if (!value.trim()) return toast(`일괄 작성할 ${label} 내용을 입력하세요.`, false)
     setBulkForms(p => {
@@ -255,7 +266,7 @@ export default function ClassBulkRecordModal({
         student_id: sid, date: bulkDate, class_id: classId,
         content: f.content, homework: f.homework,
         hw_rate: f.hw_rate_na ? -1 : f.hw_not_submitted ? -2 : (f.hw_rate === '' ? 0 : f.hw_rate),
-        hw_cor: f.hw_cor_na ? -1 : (f.hw_cor === '' ? 0 : f.hw_cor),
+        hw_cor: f.hw_rate_na || f.hw_not_submitted || f.hw_cor_na ? -1 : (f.hw_cor === '' ? 0 : f.hw_cor),
         attitude: f.attitude,
         attendance_status: f.attendance_status ?? (f.late ? 'late' : 'on_time'), late: f.attendance_status ? f.attendance_status === 'late' : f.late, has_test: f.has_test, feedback: f.feedback, is_draft: false,
       }
@@ -404,6 +415,10 @@ export default function ClassBulkRecordModal({
 
           {/* 일괄 작성 — 수업 내용/숙제/피드백을 선택된 학생 전원에게 한 번에 반영 */}
           <div style={{ background: bg, borderRadius: 8, padding: 12, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <button type="button" className="bcr-bout" style={{ alignSelf: 'flex-start' }}
+              disabled={loading || saving || !bulkCheckedSids.length} onClick={applyNoHomework}>
+              일괄 숙제 없음 적용
+            </button>
             <div>
               <label className="bcr-lb"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconBook size={12} /> 수업 내용(진도) 일괄 작성</span> <span style={{ color: tx3, fontWeight: 400 }}>(선택된 학생 전원에게 동일하게 입력됩니다)</span></label>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -439,6 +454,7 @@ export default function ClassBulkRecordModal({
             const s = students.find(x => x.id === sid)
             if (!s) return null
             const f = bulkForms[sid] || BLANK_REC(sid)
+            const homeworkStatus = f.hw_rate_na ? '숙제 없음' : f.hw_not_submitted ? '숙제 미제출' : null
             const showT = bulkShowTest[sid] || false
             return (
               <div key={sid} className="bcr-bulk-form">
@@ -491,14 +507,18 @@ export default function ClassBulkRecordModal({
                   <div className="bcr-fg">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 5 }}>
                       <label className="bcr-lb" style={{ margin: 0 }}>숙제 정답률 (%)</label>
+                      {homeworkStatus ? (
+                        <span style={{ fontSize: 12, color: f.hw_not_submitted ? re : tx2 }}>{homeworkStatus}</span>
+                      ) : (
                       <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, cursor: 'pointer', color: f.hw_cor_na ? re : tx3, width: 'fit-content' }}>
                         <input type="checkbox" checked={!!f.hw_cor_na}
                           onChange={e => setBF(sid, 'hw_cor_na', e.target.checked)}
                           style={{ cursor: 'pointer' }} />
                         채점 안함
                       </label>
+                      )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {!homeworkStatus && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input type="number" className="bcr-fi no-spinner" min={0} max={100}
                         value={f.hw_cor_na ? '' : f.hw_cor}
                         disabled={!!f.hw_cor_na}
@@ -507,7 +527,7 @@ export default function ClassBulkRecordModal({
                         style={{ width: 80, textAlign: 'center', opacity: f.hw_cor_na ? 0.4 : 1, background: f.hw_cor_na ? bg : '#fff' }}
                         placeholder={f.hw_cor_na ? '해당없음' : '입력'} />
                       <span style={{ color: f.hw_cor_na ? tx3 : tx2 }}>%</span>
-                    </div>
+                    </div>}
                   </div>
                 </div>
                 <div className="bcr-fr" style={{ marginBottom: 10 }}>

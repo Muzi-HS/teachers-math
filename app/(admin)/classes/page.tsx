@@ -1,4 +1,5 @@
 'use client'
+import { ungradedHomeworkLabel } from '@/lib/records'
 import { attendanceLabel, type AttendanceStatus } from '@/lib/record-attendance'
 import React, { useEffect, useState, useRef } from 'react'
 import { useAuth } from '@/context/AuthContext'
@@ -679,7 +680,7 @@ export default function ClassesPage() {
                     <div>
                       <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 2px' }}>숙제 정답률</p>
                       {r.hw_cor < 0
-                        ? <p style={{ fontSize: 13, color: tx3, margin: 0 }}>채점 안함</p>
+                        ? <p style={{ fontSize: 13, color: tx3, margin: 0 }}>{ungradedHomeworkLabel(r.hw_rate)}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_cor), margin: 0, lineHeight: 1 }}>{r.hw_cor}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
                     </div>

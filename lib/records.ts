@@ -36,3 +36,9 @@ export function groupCommentsByRecord(comments: RecordComment[]): Record<number,
   }
   return map
 }
+
+export function ungradedHomeworkLabel(homeworkRate: number) {
+  if (homeworkRate === -1) return '숙제 없음'
+  if (homeworkRate === -2) return '숙제 미제출'
+  return '채점 안함'
+}

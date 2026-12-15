@@ -1,4 +1,5 @@
 'use client'
+import { ungradedHomeworkLabel } from '@/lib/records'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -151,7 +152,7 @@ export default function StudentHome() {
           </p>
           {rec && <div style={{ display: 'flex', gap: 16, padding: '12px 0', fontSize: 11, color: tx2 }}>
             <span>숙제 이행률 <b style={{ color: accentText }}>{rec.hw_rate >= 0 ? `${rec.hw_rate}%` : '기록 없음'}</b></span>
-            <span>정답률 <b style={{ color: accentText }}>{rec.hw_cor >= 0 ? `${rec.hw_cor}%` : '기록 없음'}</b></span>
+            <span>정답률 <b style={{ color: accentText }}>{rec.hw_cor >= 0 ? `${rec.hw_cor}%` : ungradedHomeworkLabel(rec.hw_rate)}</b></span>
           </div>}
           <button onClick={() => router.push('/student/records')} style={{
             width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 48,
