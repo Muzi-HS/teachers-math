@@ -34,7 +34,8 @@ export default function TestsPage() {
   const [scores,    setScores]    = useState<ScoreRow[]>([])
   const [selectedBatchId, setSelectedBatchId] = useState<number|null>(null)
   const [batchAssignees, setBatchAssignees] = useState<TestAssignee[]>([])
-  const [students,  setStudents]  = useState<Student[]>([])
+  const [studentDirectory, setStudentDirectory] = useState<Student[] | null>(null)
+  const students = studentDirectory ?? []
   const [curTest,   setCurTest]   = useState<Test|null>(null)
   const [loading,   setLoading]   = useState(true)
   const [search,    setSearch]    = useState('')
@@ -49,7 +50,7 @@ export default function TestsPage() {
   const [notif,     setNotif]     = useState<{msg:string;ok:boolean}|null>(null)
   const [testStats, setTestStats] = useState<Record<number,{cnt:number; avg:number; max:number; min:number; dist:number[]}>>({})
 
-  useEffect(()=>{ fetchAll() },[])
+  useEffect(()=>{ fetchTests() },[])
 
   // Stats are refreshed when the loaded test list changes.
   useEffect(()=>{ if(tests.length>0) fetchAllStats() },[tests]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,18 +103,25 @@ export default function TestsPage() {
     setTestStats(stats)
   }
 
-  async function fetchAll() {
+  async function fetchTests() {
     setLoading(true)
-    const [{data:t},{data:s}] = await Promise.all([
-      supabase.from('tests').select('*').order('date',{ascending:false}),
-      supabase.from('students').select('id,name,school').order('name'),
-    ])
+    const {data:t} = await supabase.from('tests').select('*').order('date',{ascending:false})
     setTests(t??[])
-    setStudents(s??[])
     setLoading(false)
   }
 
-  async function fetchScores(testId:number) {
+  async function loadStudents() {
+    if (studentDirectory !== null) return studentDirectory
+    const { data, error } = await supabase.from('students').select('id,name,school').order('name')
+    if (error) {
+      toast('학생 명단을 불러오지 못했습니다. 다시 시도해 주세요.', false)
+      return null
+    }
+    setStudentDirectory(data)
+    return data
+  }
+
+  async function fetchScores(testId:number, directory = students) {
     // test_scores 먼저 시도
     const { data: sc, error } = await supabase
       .from('test_scores')
@@ -142,7 +150,7 @@ export default function TestsPage() {
     for (const item of items) {
       const stuId = item.records?.student_id
       if (!stuId) continue
-      const stu = students.find(s=>s.id===stuId)
+      const stu = directory.find(s=>s.id===stuId)
       const total = item.t_total ?? 0
       const cor   = item.t_cor   ?? 0
       const score = item.t_score ?? (total>0 ? Math.round(cor/total*100) : 0)
@@ -161,10 +169,12 @@ export default function TestsPage() {
   function toast(msg:string, ok=true) { setNotif({msg,ok}); setTimeout(()=>setNotif(null),3000) }
 
   async function openDetail(t:Test) {
+    const directory = await loadStudents()
+    if (!directory) return
     setCurTest(t)
     setSelectedBatchId(null)
     setBatchAssignees([])
-    await fetchScores(t.id)
+    await fetchScores(t.id, directory)
     window.history.pushState({ testView: 'detail' }, '')
     setView('detail')
   }
@@ -173,19 +183,21 @@ export default function TestsPage() {
     else { setCurTest(null); setView('list') }
   }
 
-  function openAdd() {
+  async function openAdd() {
+    if (!await loadStudents()) return
     setEditId(null)
     setAddModal(true)
   }
-  function openEdit(t:Test, e:React.MouseEvent) {
+  async function openEdit(t:Test, e:React.MouseEvent) {
     e.stopPropagation()
+    if (!await loadStudents()) return
     setEditId(t.id)
     setAddModal(true)
   }
   async function onTestSaved() {
     setAddModal(false)
     toast('시험이 저장되었습니다.')
-    await fetchAll()
+    await fetchTests()
     if (curTest) {
       const { data } = await supabase.from('tests').select('*').eq('id', curTest.id).single()
       if (data) setCurTest(data)
@@ -197,7 +209,7 @@ export default function TestsPage() {
     await supabase.from('tests').delete().eq('id',t.id)
     if (curTest?.id===t.id) { setView('list'); setCurTest(null) }
     toast(t.name+' 삭제됨',false)
-    await fetchAll()
+    await fetchTests()
   }
   async function toggleArchive(t:Test, e:React.MouseEvent) {
     e.stopPropagation()
