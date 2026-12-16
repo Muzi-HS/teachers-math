@@ -26,6 +26,58 @@ const bg='var(--ui-bg)', bd='var(--ui-border)'
 const tx='var(--ui-text)', tx2='var(--ui-text-2)', tx3='var(--ui-text-3)'
 const re='var(--ui-danger)', rbg='var(--ui-danger-bg)', gr='var(--ui-success)'
 
+type TestStats = { cnt:number; avg:number; max:number; min:number }
+
+async function groupScores<T extends { test_id:number }>(
+  query: (from:number, to:number) => PromiseLike<{ data:T[] | null; error:unknown }>,
+  score: (row:T) => number,
+) {
+  const grouped = new Map<number, number[]>()
+  const pageSize = 500
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await query(from, from + pageSize - 1)
+    if (error || !data) throw error
+    for (const row of data) {
+      const scores = grouped.get(row.test_id) ?? []
+      scores.push(score(row))
+      grouped.set(row.test_id, scores)
+    }
+    if (data.length < pageSize) return grouped
+  }
+}
+
+async function loadStats(batch:Test[], signal:AbortSignal) {
+  const ids = batch.map(t => t.id)
+  const autoIds = batch.filter(t => t.auto_grading).map(t => t.id)
+  const [scores, attempts] = await Promise.all([
+    groupScores((from, to) => supabase.from('test_scores').select('test_id,score')
+      .in('test_id', ids).order('id').range(from, to).abortSignal(signal), row => row.score),
+    autoIds.length ? groupScores((from, to) => supabase.from('test_attempts')
+      .select('test_id,score,earned_points,total_points').in('test_id', autoIds)
+      .not('submitted_at', 'is', null).order('id').range(from, to).abortSignal(signal),
+      row => preciseAttemptScore(row)) : new Map<number, number[]>(),
+  ])
+  // 자동채점 제출 점수 → 일반 성적 → 수업기록 순으로 한 출처만 사용합니다.
+  const missing = ids.filter(id => !attempts.has(id) && !scores.has(id))
+  const records = missing.length ? await groupScores((from, to) => supabase.from('record_test_items')
+    .select('test_id,t_score,t_cor,t_total').in('test_id', missing)
+    .order('id').range(from, to).abortSignal(signal),
+    row => row.t_score || (row.t_total > 0 ? Math.round(row.t_cor / row.t_total * 100) : 0))
+    : new Map<number, number[]>()
+
+  const stats:Record<number, TestStats> = {}
+  for (const id of ids) {
+    const values = attempts.get(id) ?? scores.get(id) ?? records.get(id) ?? []
+    stats[id] = values.length ? {
+      cnt: values.length,
+      avg: roundScore(values.reduce((sum, value) => sum + value, 0) / values.length),
+      max: Math.max(...values),
+      min: Math.min(...values),
+    } : { cnt:0, avg:0, max:0, min:0 }
+  }
+  return stats
+}
+
 export default function TestsPage() {
   const { role } = useAuth()
   const { mobileMode } = useMobileMode()
@@ -48,12 +100,34 @@ export default function TestsPage() {
   const [correctionModal, setCorrectionModal] = useState(false)
   const [correctionRevision, setCorrectionRevision] = useState(0)
   const [notif,     setNotif]     = useState<{msg:string;ok:boolean}|null>(null)
-  const [testStats, setTestStats] = useState<Record<number,{cnt:number; avg:number; max:number; min:number; dist:number[]}>>({})
+  const [testStats, setTestStats] = useState<Record<number, TestStats | null>>({})
+  const [statsRevision, setStatsRevision] = useState(0)
+  function refreshStats() { setStatsRevision(value => value + 1) }
 
   useEffect(()=>{ fetchTests() },[])
 
-  // Stats are refreshed when the loaded test list changes.
-  useEffect(()=>{ if(tests.length>0) fetchAllStats() },[tests]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const controller = new AbortController()
+    const active = tests.filter(t => !!t.is_archived === showArchived)
+    async function fetchStats() {
+      const batchSize = 25
+      for (let start = 0; start < active.length; start += batchSize) {
+        const batch = active.slice(start, start + batchSize)
+        try {
+          const stats = await loadStats(batch, controller.signal)
+          if (controller.signal.aborted) return
+          setTestStats(current => ({ ...current, ...stats }))
+        } catch {
+          if (controller.signal.aborted) return
+          const failed = Object.fromEntries(batch.map(t => [t.id, null]))
+          setTestStats(current => ({ ...current, ...failed }))
+        }
+      }
+    }
+    setTestStats({})
+    void fetchStats()
+    return () => controller.abort()
+  }, [tests, showArchived, statsRevision])
 
   // 목록 → 상세로 들어갈 때 히스토리 항목을 쌓아서, 뒤로가기를 누르면 페이지를 벗어나지
   // 않고 목록으로만 돌아가게 한다.
@@ -66,42 +140,6 @@ export default function TestsPage() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
-
-  async function fetchAllStats(){
-    const stats:Record<number,{cnt:number; avg:number; max:number; min:number; dist:number[]}> = {}
-    for(const t of tests){
-      // test_scores 먼저 시도
-      const { data: sc } = await supabase.from('test_scores').select('score').eq('test_id', t.id)
-      let scoreList = (sc??[]).map(x=>x.score)
-      if (t.auto_grading) {
-        const { data: attempts } = await supabase.from('test_attempts').select('score,earned_points,total_points').eq('test_id', t.id).not('submitted_at', 'is', null)
-        if (attempts?.length) scoreList = attempts.map(preciseAttemptScore)
-      }
-
-      if(scoreList.length===0){
-        // fallback: record_test_items
-        const { data: items } = await supabase.from('record_test_items').select('t_score,t_cor,t_total').eq('test_id', t.id)
-        scoreList = (items??[]).map(x=> x.t_score ? x.t_score : (x.t_total>0?Math.round(x.t_cor/x.t_total*100):0))
-      }
-
-      if(scoreList.length===0){
-        stats[t.id] = { cnt:0, avg:0, max:0, min:0, dist:[0,0,0,0,0,0,0] }
-        continue
-      }
-
-      const avg = roundScore(scoreList.reduce((a,b)=>a+b,0)/scoreList.length)
-      const max = Math.max(...scoreList)
-      const min = Math.min(...scoreList)
-      // 7개 구간 분포 (0~100점을 7등분)
-      const dist = [0,0,0,0,0,0,0]
-      for(const s of scoreList){
-        const idx = Math.min(6, Math.floor(s/(100/7)))
-        dist[idx]++
-      }
-      stats[t.id] = { cnt: scoreList.length, avg, max, min, dist }
-    }
-    setTestStats(stats)
-  }
 
   async function fetchTests() {
     setLoading(true)
@@ -244,6 +282,7 @@ export default function TestsPage() {
     }
     setSaving(false); setEditSc(null)
     toast('성적 수정됨')
+    refreshStats()
     await fetchScores(curTest.id)
   }
   async function deleteSc(sc: ScoreRow) {
@@ -257,7 +296,8 @@ export default function TestsPage() {
       })
       if (error) throw error
       setCorrectionRevision(value => value + 1)
-      await Promise.all([fetchScores(curTest.id), fetchAllStats()])
+      refreshStats()
+      await fetchScores(curTest.id)
       toast('성적 기록이 삭제되었습니다.')
     } catch (error) {
       toast('성적 삭제 실패: ' + (error instanceof Error ? error.message : (error as { message?: string }).message ?? '다시 시도해 주세요.'), false)
@@ -452,7 +492,7 @@ export default function TestsPage() {
                       </div>
                       <div style={{flex:1}}>
                         <p style={{fontSize:13,fontWeight:600,color:tx,margin:0}}>{t.name} {t.auto_grading && <span style={{fontSize:11,color:gr}}>자동채점</span>}</p>
-                        <p style={{fontSize:11,color:tx3,margin:0}}>{t.date} · {t.total}문항 · 응시 {stat?.cnt??0}명</p>
+                        <p style={{fontSize:11,color:tx3,margin:0}}>{t.date} · {t.total}문항{stat && ` · 응시 ${stat.cnt}명`}</p>
                       </div>
                       {hasData?(
                         <div style={{textAlign:'right',flexShrink:0}}>
@@ -460,7 +500,9 @@ export default function TestsPage() {
                           <div style={{fontSize:11,color:tx3}}>최고 {formatScore(stat.max)} / 최저 {formatScore(stat.min)}</div>
                         </div>
                       ):(
-                        <span style={{fontSize:12,color:tx3,flexShrink:0}}>성적 미입력</span>
+                        stat === null
+                          ? <button className="bout" onClick={e => { e.stopPropagation(); refreshStats() }}>통계 다시 시도</button>
+                          : <span style={{fontSize:12,color:tx3,flexShrink:0}}>{stat ? '성적 미입력' : '통계 조회 중…'}</span>
                       )}
                       {canManageTests&&(
                         <div style={{display:'flex',gap:5,flexShrink:0}} onClick={e=>e.stopPropagation()}>
@@ -508,7 +550,7 @@ export default function TestsPage() {
         </div>
 
         {curTest.auto_grading && <AutoTestStatus key={`${curTest.id}:${correctionRevision}`} test={curTest} students={students}
-          onResults={() => { void fetchScores(curTest.id); void fetchAllStats() }} />}
+          onResults={() => { void fetchScores(curTest.id); refreshStats() }} />}
 
         {curTest.auto_grading && <AutoTestAnswerSheet key={`${curTest.id}:${correctionRevision}`} testId={curTest.id} students={students}
           batchId={selectedBatchId} onBatchChange={setSelectedBatchId} onAssigneesLoaded={setBatchAssignees} />}
@@ -628,7 +670,7 @@ export default function TestsPage() {
       </>}
 
       {/* ════ 테스트 추가/수정 모달 ════ */}
-      {correctionModal && curTest && <TestGradingCorrectionModal test={curTest} students={students} onClose={() => setCorrectionModal(false)} onSaved={() => { setCorrectionRevision(value => value + 1); void fetchScores(curTest.id); void fetchAllStats(); toast('채점 정정을 반영했습니다.') }} />}
+      {correctionModal && curTest && <TestGradingCorrectionModal test={curTest} students={students} onClose={() => setCorrectionModal(false)} onSaved={() => { setCorrectionRevision(value => value + 1); void fetchScores(curTest.id); refreshStats(); toast('채점 정정을 반영했습니다.') }} />}
       {addModal && <TestEditorModal
         test={editId ? tests.find(t => t.id === editId) ?? null : null}
         students={students} onClose={() => setAddModal(false)} onSaved={onTestSaved}
