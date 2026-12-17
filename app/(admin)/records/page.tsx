@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { kstDateStr, kstNow } from '@/lib/kst'
 import ClassBulkRecordModal from '@/components/ClassBulkRecordModal'
+import AutoGrowTextarea from '@/components/AutoGrowTextarea'
 import { IconBook, IconSend } from '@/components/icons'
 import { ungradedHomeworkLabel, isUnreadParentComment, RecordComment, groupCommentsByRecord } from '@/lib/records'
 import { useMobileMode } from '@/context/MobileModeContext'
@@ -469,23 +470,23 @@ export default function RecordsPage() {
     .pc .comment-action{background:transparent;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer}
     .pc .comment-action:hover{text-decoration:underline}
     .reply-editor{
-      box-sizing:border-box;width:92%;min-width:0;background:#fff;
-      border:1px solid ${bd};border-radius:12px 12px 3px 12px;
+      box-sizing:border-box;width:min(100%,36rem);min-width:0;background:#fff;
+      border-radius:10px;padding:10px 12px 6px;
     }
-    .reply-editor:focus-within{border-color:${navy}}
     .reply-editor textarea{
-      display:block;box-sizing:border-box;width:100%;min-height:5.6em;max-height:8.8em;
-      field-sizing:content;resize:none;border:0;border-radius:inherit;outline:0;
+      display:block;box-sizing:border-box;width:100%;
+      border:0;outline:0;caret-color:${navy};
       background:transparent;color:${tx};font-family:inherit;font-size:13px;
-      font-weight:400;line-height:1.6;overflow-wrap:anywhere;padding:9px 12px 5px;
+      font-weight:400;line-height:1.6;overflow-wrap:anywhere;padding:0;
     }
-    .reply-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:4px 8px 8px}
+    .reply-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin-top:6px}
     .reply-editor-actions button{
-      border:1px solid ${bd};border-radius:7px;min-height:32px;padding:4px 12px;
-      background:#fff;color:${tx2};font-family:inherit;
-      font-size:12px;font-weight:600;line-height:1.4;cursor:pointer;
+      border:0;border-radius:5px;min-height:32px;padding:4px 9px;
+      background:transparent;color:${tx2};font-family:inherit;
+      font-size:12px;font-weight:400;line-height:1.4;cursor:pointer;
     }
-    .reply-editor-actions .reply-save{border-color:${navy};background:${navy};color:${navyDk}}
+    .reply-editor-actions .reply-save{color:${navy};font-weight:700}
+    .reply-editor-actions button:hover:not(:disabled){background:${navyM}}
     .reply-editor-actions button:focus-visible{outline:2px solid ${navy};outline-offset:2px}
     .reply-editor-actions button:disabled{opacity:.55;cursor:default}
     .ll-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;}
@@ -830,12 +831,13 @@ export default function RecordsPage() {
                       {(commentsByRecord[r.id] ?? []).map(c => {
                         const isAdmin = c.sender_type === 'admin'
                         const canManageReply = role === 'admin' && isAdmin
+                        const editing = canManageReply && commentEdit?.id === c.id
                         return (
                           <div key={c.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start' }}>
                             {!isAdmin && <span style={{ fontSize: 10, color: tx3, marginBottom: 2 }}>학부모</span>}
-                            {canManageReply && commentEdit?.id === c.id ? (
+                            {editing ? (
                               <div className="reply-editor">
-                                <textarea aria-label="메시지 수정" autoFocus rows={3} value={commentEdit.text}
+                                <AutoGrowTextarea aria-label="메시지 수정" autoFocus rows={2} value={commentEdit.text}
                                   disabled={savingComment} onChange={e => setCommentEdit({ id: c.id, text: e.target.value })} />
                                 <div className="reply-editor-actions">
                                   <button type="button" disabled={savingComment} onClick={() => setCommentEdit(null)}>취소</button>
@@ -849,25 +851,29 @@ export default function RecordsPage() {
                             }}>
                               {c.content}
                             </div>}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: tx3, fontSize: 11, marginTop: 2 }}>
+                            {!editing && <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: tx3, fontSize: 11, marginTop: 2 }}>
                               <span>{c.created_at.slice(0, 10)}{c.updated_at && ' · 수정됨'}</span>
-                              {canManageReply && commentEdit?.id !== c.id && <>
+                              {canManageReply && <>
                                 <button className="comment-action" disabled={savingComment} onClick={() => setCommentEdit({ id: c.id, text: c.content })}>수정</button>
                                 <button className="comment-action" disabled={savingComment} onClick={() => moderateComment(c, null)}>삭제</button>
                               </>}
-                            </div>
+                            </div>}
                           </div>
                         )
                       })}
                     </div>
 
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
-                      <textarea
+                    {!(role === 'admin' && commentEdit && commentsByRecord[r.id]?.some(c => c.id === commentEdit.id)) && <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
+                      <AutoGrowTextarea
                         value={replyDrafts[r.id] ?? ''}
-                        onChange={e => setReplyDrafts(d => ({ ...d, [r.id]: e.target.value }))}
+                        onChange={e => {
+                          const text = e.currentTarget.value
+                          setReplyDrafts(d => ({ ...d, [r.id]: text }))
+                        }}
                         placeholder="학부모에게 답글을 남겨주세요"
                         rows={1}
-                        style={{ flex: 1, padding: '8px 10px', border: `1.5px solid ${bd}`, borderRadius: 8, fontSize: 13, fontFamily: 'inherit', color: tx, outline: 'none', resize: 'none', boxSizing: 'border-box' }}
+                        minHeight={36}
+                        style={{ flex: 1, minWidth: 0, padding: '8px 10px', border: `1px solid ${bd}`, borderRadius: 8, fontSize: 13, lineHeight: 1.5, fontFamily: 'inherit', color: tx, boxSizing: 'border-box' }}
                       />
                       <button onClick={() => sendCommentReply(r.id)} disabled={sendingCommentId === r.id || !(replyDrafts[r.id] ?? '').trim()}
                         style={{
@@ -878,7 +884,7 @@ export default function RecordsPage() {
                         }}>
                         <IconSend size={15} />
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 )}
                 </div>
