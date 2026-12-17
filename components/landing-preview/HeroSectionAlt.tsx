@@ -112,7 +112,7 @@ export default function HeroSectionAlt() {
 
         <div className="lpv-fade" style={{ animationDelay: '1.2s', marginBottom: 32 }}>
           <p style={{ fontSize: 'clamp(16px, 1.9vw, 21px)', lineHeight: 1.9, fontWeight: 500, color: deep2, wordBreak: 'keep-all' }}>
-            성장하는 사람이 되기를,<br />한번 더 성장하는 것의 무한한 가치를 믿으며
+            성장하는 사람이 되기를,<br />한뼘 더 성장하는 것의 무한한 가치를 믿으며
           </p>
           <p style={{ fontSize: 'clamp(16px, 1.9vw, 21px)', lineHeight: 1.9, fontWeight: 500, color: deep2, marginTop: 16, wordBreak: 'keep-all' }}>
             이를 위해 고민하고 노력하는 사람이 되기를,<br />그리고 자유롭게 살아가기를

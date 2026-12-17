@@ -21,6 +21,21 @@ type Msg = {
 }
 type ParentRow = { id: number; phone: string; name: string | null }
 
+async function loadMessages() {
+  const messages: Msg[] = []
+  let afterId = 0
+  while (true) {
+    const { data, error } = await supabase.from('staff_inquiry_messages')
+      .select('*').gt('id', afterId).order('id').limit(500)
+    if (error) return { data: null, error }
+    if (!data.length) break
+    messages.push(...data)
+    afterId = data[data.length - 1].id
+  }
+  messages.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
+  return { data: messages, error: null }
+}
+
 function fmtPhone(p: string) {
   if (!p) return '-'
   const n = p.replace(/-/g, '')
@@ -73,11 +88,12 @@ function AdminInquiriesPageInner() {
 
   async function fetchAll() {
     setLoading(true)
-    const [{ data: m }, { data: p }] = await Promise.all([
-      supabase.from('staff_inquiry_messages').select('*').order('created_at', { ascending: true }),
+    const [{ data: m, error }, { data: p }] = await Promise.all([
+      loadMessages(),
       supabase.from('parents').select('id, phone, name, parent_students(students(name))'),
     ])
-    setMsgs(m ?? [])
+    if (error) toast('문의 조회 실패: ' + error.message, false)
+    else setMsgs(m)
     const pmap: Record<number, ParentRow> = {}
     const cmap: Record<number, string[]> = {}
     type ParentQueryRow = { id: number; phone: string; name: string; parent_students: { students: { name: string } | null }[] | null }
@@ -186,16 +202,17 @@ function AdminInquiriesPageInner() {
   async function saveEdit(id: number) {
     if (!editText.trim()) return
     const updated_at = new Date().toISOString()
-    const { error } = await supabase.from('inquiry_messages').update({ content: editText.trim(), updated_at }).eq('id', id)
+    const { error } = await supabase.from('inquiry_messages').update({ content: editText.trim(), updated_at }).eq('id', id).select('id').single()
     if (error) return toast('수정 실패: ' + error.message, false)
     setMsgs(prev => prev.map(m => m.id === id ? { ...m, content: editText.trim(), updated_at } : m))
-    setEditingId(null)
+    setEditingId(current => current === id ? null : current)
   }
   async function deleteMsg(id: number) {
-    if (!confirm('이 답변을 삭제하시겠습니까?')) return
-    const { error } = await supabase.from('inquiry_messages').delete().eq('id', id)
+    if (!confirm('이 메시지를 삭제하시겠습니까?')) return
+    const { error } = await supabase.from('inquiry_messages').delete().eq('id', id).select('id').single()
     if (error) return toast('삭제 실패: ' + error.message, false)
     setMsgs(prev => prev.filter(m => m.id !== id))
+    window.dispatchEvent(new Event('staff-read'))
   }
 
   const selParent = selParentId ? parentsMap[selParentId] : null
@@ -336,7 +353,7 @@ function AdminInquiriesPageInner() {
                             <div className="iq-bubble" style={{ background: isAdmin ? navy : bg, color: isAdmin ? '#fff' : tx, borderBottomRightRadius: isAdmin ? 3 : 14, borderBottomLeftRadius: isAdmin ? 14 : 3 }}>
                               {m.content}
                             </div>
-                            {isAdmin && (
+                            {teacher?.role === 'admin' && (
                               <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
                                 <button onClick={() => startEdit(m)} title="수정" style={{ border: 'none', background: 'none', cursor: 'pointer', color: tx3, padding: 2, display: 'flex' }}><IconPencil size={11} /></button>
                                 <button onClick={() => deleteMsg(m.id)} title="삭제" style={{ border: 'none', background: 'none', cursor: 'pointer', color: tx3, padding: 2, display: 'flex' }}><IconTrash size={11} /></button>
