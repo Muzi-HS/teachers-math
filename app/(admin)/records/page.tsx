@@ -465,9 +465,29 @@ export default function RecordsPage() {
   const visibleGroups = unsentOnly ? unsentGroups : classFilteredGroups
 
   const css = `
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     .pc .comment-action{background:transparent;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer}
     .pc .comment-action:hover{text-decoration:underline}
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+    .reply-editor{
+      box-sizing:border-box;width:92%;min-width:0;background:#fff;
+      border:1px solid ${bd};border-radius:12px 12px 3px 12px;
+    }
+    .reply-editor:focus-within{border-color:${navy}}
+    .reply-editor textarea{
+      display:block;box-sizing:border-box;width:100%;min-height:5.6em;max-height:8.8em;
+      field-sizing:content;resize:none;border:0;border-radius:inherit;outline:0;
+      background:transparent;color:${tx};font-family:inherit;font-size:13px;
+      font-weight:400;line-height:1.6;overflow-wrap:anywhere;padding:9px 12px 5px;
+    }
+    .reply-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:4px 8px 8px}
+    .reply-editor-actions button{
+      border:1px solid ${bd};border-radius:7px;min-height:32px;padding:4px 12px;
+      background:#fff;color:${tx2};font-family:inherit;
+      font-size:12px;font-weight:600;line-height:1.4;cursor:pointer;
+    }
+    .reply-editor-actions .reply-save{border-color:${navy};background:${navy};color:${navyDk}}
+    .reply-editor-actions button:focus-visible{outline:2px solid ${navy};outline-offset:2px}
+    .reply-editor-actions button:disabled{opacity:.55;cursor:default}
     .ll-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;}
     .ll-dow{text-align:center;font-size:10px;font-weight:600;padding:4px 0;}
     .ll-day{text-align:center;padding:6px 2px;border:0;background:transparent;font-family:inherit;border-radius:6px;cursor:pointer;font-size:12px;color:${tx};position:relative;transition:background .15s;min-height:34px;}
@@ -814,12 +834,13 @@ export default function RecordsPage() {
                           <div key={c.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start' }}>
                             {!isAdmin && <span style={{ fontSize: 10, color: tx3, marginBottom: 2 }}>학부모</span>}
                             {canManageReply && commentEdit?.id === c.id ? (
-                              <div style={{ width: '90%' }}>
+                              <div className="reply-editor">
                                 <textarea aria-label="메시지 수정" autoFocus rows={3} value={commentEdit.text}
-                                  disabled={savingComment} onChange={e => setCommentEdit({ id: c.id, text: e.target.value })}
-                                  style={{ width: '100%', boxSizing: 'border-box', font: 'inherit' }} />
-                                <button disabled={savingComment} onClick={() => setCommentEdit(null)}>취소</button>
-                                <button disabled={savingComment || !commentEdit.text.trim()} onClick={() => moderateComment(c, commentEdit.text.trim())}>저장</button>
+                                  disabled={savingComment} onChange={e => setCommentEdit({ id: c.id, text: e.target.value })} />
+                                <div className="reply-editor-actions">
+                                  <button type="button" disabled={savingComment} onClick={() => setCommentEdit(null)}>취소</button>
+                                  <button type="button" className="reply-save" disabled={savingComment || !commentEdit.text.trim()} onClick={() => moderateComment(c, commentEdit.text.trim())}>저장</button>
+                                </div>
                               </div>
                             ) : <div style={{
                               maxWidth: '85%', padding: '8px 12px', borderRadius: 12, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
