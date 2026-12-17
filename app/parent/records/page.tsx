@@ -341,7 +341,7 @@ export default function ParentRecords() {
                             }}>
                               {c.content}
                             </div>
-                            <span style={{ fontSize: 10, color: tx3, marginTop: 2 }}>{c.created_at.slice(0, 10)}</span>
+                            <span style={{ fontSize: 10, color: tx3, marginTop: 2 }}>{c.created_at.slice(0, 10)}{c.updated_at && ' · 수정됨'}</span>
                           </div>
                         )
                       })}

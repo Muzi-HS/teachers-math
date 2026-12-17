@@ -69,6 +69,8 @@ export default function RecordsPage() {
   const [unsentOnly, setUnsentOnly] = useState(false)
   const [selectedClassIds, setSelectedClassIds] = useState<Set<number>>(new Set())
   const [comments, setComments] = useState<RecordComment[]>([])
+  const [commentEdit, setCommentEdit] = useState<{ id: number; text: string } | null>(null)
+  const [savingComment, setSavingComment] = useState(false)
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({})
   const [sendingCommentId, setSendingCommentId] = useState<number | null>(null)
   const [loading,  setLoading]  = useState(false)
@@ -261,6 +263,23 @@ export default function RecordsPage() {
     }
   }
 
+  async function moderateComment(comment: RecordComment, content: string | null) {
+    if (role !== 'admin' || savingComment || content === '') return
+    if (content === null && !window.confirm('이 메시지를 삭제하시겠습니까?')) return
+    setSavingComment(true)
+    try {
+      const table = supabase.from('record_comments')
+      const mutation = content === null ? table.delete() : table.update({ content, updated_at: new Date().toISOString() })
+      const { error } = await mutation.eq('id', comment.id).select('id').single()
+      if (error) { toast('메시지 변경 실패: ' + error.message, false); return }
+      setCommentEdit(null)
+      await fetchDayRecs()
+      window.dispatchEvent(new Event('staff-read'))
+    } finally {
+      setSavingComment(false)
+    }
+  }
+
   async function sendCommentReply(recId: number) {
     const text = (replyDrafts[recId] ?? '').trim()
     if (!text) return
@@ -446,6 +465,8 @@ export default function RecordsPage() {
   const visibleGroups = unsentOnly ? unsentGroups : classFilteredGroups
 
   const css = `
+    .pc .comment-action{background:transparent;border:0;padding:4px;color:inherit;font:inherit;cursor:pointer}
+    .pc .comment-action:hover{text-decoration:underline}
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     .ll-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;}
     .ll-dow{text-align:center;font-size:10px;font-weight:600;padding:4px 0;}
@@ -791,14 +812,28 @@ export default function RecordsPage() {
                         return (
                           <div key={c.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start' }}>
                             {!isAdmin && <span style={{ fontSize: 10, color: tx3, marginBottom: 2 }}>학부모</span>}
-                            <div style={{
+                            {role === 'admin' && commentEdit?.id === c.id ? (
+                              <div style={{ width: '90%' }}>
+                                <textarea aria-label="메시지 수정" autoFocus rows={3} value={commentEdit.text}
+                                  disabled={savingComment} onChange={e => setCommentEdit({ id: c.id, text: e.target.value })}
+                                  style={{ width: '100%', boxSizing: 'border-box', font: 'inherit' }} />
+                                <button disabled={savingComment} onClick={() => setCommentEdit(null)}>취소</button>
+                                <button disabled={savingComment || !commentEdit.text.trim()} onClick={() => moderateComment(c, commentEdit.text.trim())}>저장</button>
+                              </div>
+                            ) : <div style={{
                               maxWidth: '85%', padding: '8px 12px', borderRadius: 12, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                               background: isAdmin ? navy : bg, color: isAdmin ? '#fff' : tx,
                               borderBottomRightRadius: isAdmin ? 3 : 12, borderBottomLeftRadius: isAdmin ? 12 : 3,
                             }}>
                               {c.content}
+                            </div>}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: tx3, fontSize: 11, marginTop: 2 }}>
+                              <span>{c.created_at.slice(0, 10)}{c.updated_at && ' · 수정됨'}</span>
+                              {role === 'admin' && commentEdit?.id !== c.id && <>
+                                <button className="comment-action" disabled={savingComment} onClick={() => setCommentEdit({ id: c.id, text: c.content })}>수정</button>
+                                <button className="comment-action" disabled={savingComment} onClick={() => moderateComment(c, null)}>삭제</button>
+                              </>}
                             </div>
-                            <span style={{ fontSize: 10, color: tx3, marginTop: 2 }}>{c.created_at.slice(0, 10)}</span>
                           </div>
                         )
                       })}
