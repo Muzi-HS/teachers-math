@@ -202,14 +202,14 @@ function AdminInquiriesPageInner() {
   async function saveEdit(id: number) {
     if (!editText.trim()) return
     const updated_at = new Date().toISOString()
-    const { error } = await supabase.from('inquiry_messages').update({ content: editText.trim(), updated_at }).eq('id', id).select('id').single()
+    const { error } = await supabase.from('inquiry_messages').update({ content: editText.trim(), updated_at }).eq('id', id).eq('sender_type', 'admin').select('id').single()
     if (error) return toast('수정 실패: ' + error.message, false)
     setMsgs(prev => prev.map(m => m.id === id ? { ...m, content: editText.trim(), updated_at } : m))
     setEditingId(current => current === id ? null : current)
   }
   async function deleteMsg(id: number) {
     if (!confirm('이 메시지를 삭제하시겠습니까?')) return
-    const { error } = await supabase.from('inquiry_messages').delete().eq('id', id).select('id').single()
+    const { error } = await supabase.from('inquiry_messages').delete().eq('id', id).eq('sender_type', 'admin').select('id').single()
     if (error) return toast('삭제 실패: ' + error.message, false)
     setMsgs(prev => prev.filter(m => m.id !== id))
     window.dispatchEvent(new Event('staff-read'))
@@ -336,7 +336,8 @@ function AdminInquiriesPageInner() {
                 )}
                 {threadMsgs.map(m => {
                   const isAdmin = m.sender_type === 'admin'
-                  const isEditing = editingId === m.id
+                  const canManageReply = teacher?.role === 'admin' && isAdmin
+                  const isEditing = canManageReply && editingId === m.id
                   return (
                     <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start', width: '100%', minWidth: 0, flexShrink: 0 }}>
                       {isEditing ? (
@@ -353,7 +354,7 @@ function AdminInquiriesPageInner() {
                             <div className="iq-bubble" style={{ background: isAdmin ? navy : bg, color: isAdmin ? '#fff' : tx, borderBottomRightRadius: isAdmin ? 3 : 14, borderBottomLeftRadius: isAdmin ? 14 : 3 }}>
                               {m.content}
                             </div>
-                            {teacher?.role === 'admin' && (
+                            {canManageReply && (
                               <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
                                 <button onClick={() => startEdit(m)} title="수정" style={{ border: 'none', background: 'none', cursor: 'pointer', color: tx3, padding: 2, display: 'flex' }}><IconPencil size={11} /></button>
                                 <button onClick={() => deleteMsg(m.id)} title="삭제" style={{ border: 'none', background: 'none', cursor: 'pointer', color: tx3, padding: 2, display: 'flex' }}><IconTrash size={11} /></button>

@@ -264,13 +264,13 @@ export default function RecordsPage() {
   }
 
   async function moderateComment(comment: RecordComment, content: string | null) {
-    if (role !== 'admin' || savingComment || content === '') return
+    if (role !== 'admin' || comment.sender_type !== 'admin' || savingComment || content === '') return
     if (content === null && !window.confirm('이 메시지를 삭제하시겠습니까?')) return
     setSavingComment(true)
     try {
       const table = supabase.from('record_comments')
       const mutation = content === null ? table.delete() : table.update({ content, updated_at: new Date().toISOString() })
-      const { error } = await mutation.eq('id', comment.id).select('id').single()
+      const { error } = await mutation.eq('id', comment.id).eq('sender_type', 'admin').select('id').single()
       if (error) { toast('메시지 변경 실패: ' + error.message, false); return }
       setCommentEdit(null)
       await fetchDayRecs()
@@ -809,10 +809,11 @@ export default function RecordsPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10, maxHeight: 260, overflowY: 'auto' }}>
                       {(commentsByRecord[r.id] ?? []).map(c => {
                         const isAdmin = c.sender_type === 'admin'
+                        const canManageReply = role === 'admin' && isAdmin
                         return (
                           <div key={c.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start' }}>
                             {!isAdmin && <span style={{ fontSize: 10, color: tx3, marginBottom: 2 }}>학부모</span>}
-                            {role === 'admin' && commentEdit?.id === c.id ? (
+                            {canManageReply && commentEdit?.id === c.id ? (
                               <div style={{ width: '90%' }}>
                                 <textarea aria-label="메시지 수정" autoFocus rows={3} value={commentEdit.text}
                                   disabled={savingComment} onChange={e => setCommentEdit({ id: c.id, text: e.target.value })}
@@ -829,7 +830,7 @@ export default function RecordsPage() {
                             </div>}
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: tx3, fontSize: 11, marginTop: 2 }}>
                               <span>{c.created_at.slice(0, 10)}{c.updated_at && ' · 수정됨'}</span>
-                              {role === 'admin' && commentEdit?.id !== c.id && <>
+                              {canManageReply && commentEdit?.id !== c.id && <>
                                 <button className="comment-action" disabled={savingComment} onClick={() => setCommentEdit({ id: c.id, text: c.content })}>수정</button>
                                 <button className="comment-action" disabled={savingComment} onClick={() => moderateComment(c, null)}>삭제</button>
                               </>}
