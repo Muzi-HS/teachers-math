@@ -9,7 +9,6 @@ import { useSearchParams } from 'next/navigation'
 import { kstDateStr } from '@/lib/kst'
 import ClassBulkRecordModal from '@/components/ClassBulkRecordModal'
 import ClassPrepModal from '@/components/ClassPrepModal'
-import ClassNoticeModal from '@/components/ClassNoticeModal'
 import { IconClock } from '@/components/icons'
 import { useMobileMode } from '@/context/MobileModeContext'
 import { navy, navyDk, navyM, gold, goldL, bg, bd, tx, tx2, tx3, re, rbg, gr, gbg } from '@/lib/ui-tokens'
@@ -74,7 +73,6 @@ export default function ClassesPage() {
   // mBulkRec (반 수업기록 일괄) — 실제 폼/저장 로직은 ClassBulkRecordModal 컴포넌트가 담당
   const [bulkModal, setBulkModal] = useState(false)
   const [prepModal, setPrepModal] = useState(false)
-  const [noticeModal, setNoticeModal] = useState(false)
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [showInactive, setShowInactive] = useState(false)
@@ -365,8 +363,6 @@ export default function ClassesPage() {
     .bgold:hover{background:${goldL};}
     .bprim{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;background:${navy};color:#fff;font-family:inherit;}
     .bprim:hover{background:var(--ui-primary-hover);}
-    /* 반 상세 헤더 액션 버튼 — 공지하기/수업 준비/학생 추가를 크기·모양 통일된 아웃라인으로,
-       수업기록 작성만 채워진 primary로 둬서 넷이 한 세트처럼 보이면서 주 액션이 도드라지게 한다 */
     .chdr-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;}
     .chdr-btn-out{border:1.5px solid ${bd};background:#fff;color:${tx2};}
     .chdr-btn-out:hover{border-color:${navy};color:${navy};background:${navyM};}
@@ -521,14 +517,7 @@ export default function ClassesPage() {
               <div>조교: {assignedNames(detailCls.id, 'assistant')}</div>
             </div>}
           </div>
-          {/* 공지하기 → 수업 준비 → 수업기록 작성(primary) → 학생 추가 순으로 통일된 스타일 */}
           <div style={{ display: 'flex', gap: 8 }}>
-            {(role === 'admin' || role === 'teacher') && (
-              <button className="chdr-btn chdr-btn-out" onClick={() => setNoticeModal(true)}>
-                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-                공지하기
-              </button>
-            )}
             <button className="chdr-btn chdr-btn-out" onClick={() => setPrepModal(true)}>
               <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M9 12h6M9 16h6M9 8h6M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" /></svg>
               수업 준비
@@ -795,15 +784,6 @@ export default function ClassesPage() {
           className={detailCls.name}
           students={detailStus}
           onClose={() => setPrepModal(false)}
-        />
-      )}
-
-      {/* ════ 반 공지하기 (학생 계정 "반 공지사항"에 표시) ════ */}
-      {noticeModal && detailCls && (
-        <ClassNoticeModal
-          classId={detailCls.id}
-          className={detailCls.name}
-          onClose={() => setNoticeModal(false)}
         />
       )}
 
