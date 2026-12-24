@@ -8,7 +8,9 @@ import { parentPhone, recipientPhone, smsComposeUrl, unreadStudentIds } from '@/
 import styles from './MessageComposer.module.css'
 import { useMobileMode } from '@/context/MobileModeContext'
 
-type Student = { id: number; name: string; school: string | null; school_type: string | null; birth_year: number | null; parent_phone: string | null; phone: string | null }
+const statusLabels = { enrolled: '재원생', withdrawn: '퇴원생', prospective: '예비재원생' } as const
+
+type Student = { enrollment_status: keyof typeof statusLabels | null; is_test?: boolean; id: number; name: string; school: string | null; school_type: string | null; birth_year: number | null; parent_phone: string | null; phone: string | null }
 type Class = { id: number; name: string; active?: boolean }
 type Member = { student_id: number; class_id: number }
 type Directory = { students: Student[]; classes: Class[]; memberships: Member[] }
@@ -36,6 +38,7 @@ export default function MessageComposer({ noticeId, noticeTitle, onClose }: { no
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
+  const [statuses, setStatuses] = useState<string[]>([])
   const [stage, setStage] = useState<string[]>([])
   const [schools, setSchools] = useState<string[]>([])
   const [ages, setAges] = useState<string[]>([])
@@ -60,7 +63,7 @@ export default function MessageComposer({ noticeId, noticeTitle, onClose }: { no
           directory = result.data as Directory
         } else {
           const [studentRows, classRows, memberRows] = await Promise.all([
-            allRows<Student>((from, to) => supabase.from('students').select('id,name,school,school_type,birth_year,parent_phone,phone').order('name').order('id').range(from, to)),
+            allRows<Student>((from, to) => supabase.from('students').select('id,name,school,school_type,birth_year,parent_phone,phone,enrollment_status,is_test').order('name').order('id').range(from, to)),
             allRows<Class>((from, to) => supabase.from('classes').select('id,name,active').order('name').order('id').range(from, to)),
             allRows<Member>((from, to) => supabase.from('class_students').select('student_id,class_id').order('student_id').order('class_id').range(from, to)),
           ])
@@ -90,7 +93,9 @@ export default function MessageComposer({ noticeId, noticeTitle, onClose }: { no
 
   const year = kstNow().getFullYear()
   const age = (s: Student) => s.birth_year ? String(year - s.birth_year + 1) : ''
-  const filtered = students.filter(s => s.name.includes(search.trim()) && (!stage.length || stage.includes(s.school_type ?? '')) && (!schools.length || schools.includes(s.school ?? '')) && (!ages.length || ages.includes(age(s))) && (!classIds.length || members.some(m => m.student_id === s.id && classIds.includes(String(m.class_id)))))
+  const filtered = students.filter(s =>
+    (!statuses.length || (!s.is_test && statuses.includes(statusLabels[s.enrollment_status ?? 'enrolled']))) &&
+    s.name.includes(search.trim()) && (!stage.length || stage.includes(s.school_type ?? '')) && (!schools.length || schools.includes(s.school ?? '')) && (!ages.length || ages.includes(age(s))) && (!classIds.length || members.some(m => m.student_id === s.id && classIds.includes(String(m.class_id)))))
   const selectedStudents = students.filter(s => selected.includes(s.id) && phoneOf(s))
   const phones = [...new Set(selectedStudents.map(s => phoneOf(s)!))]
   const missing = students.filter(s => !phoneOf(s)).length
@@ -120,8 +125,9 @@ export default function MessageComposer({ noticeId, noticeTitle, onClose }: { no
     <div className={styles.cardHeading}><h2>{noticeId !== undefined ? '미열람 학생' : role === 'teacher' ? '담당 학생' : '전체 학생'} <span>{filtered.length}명</span></h2><span>{targetLabel} 수신 대상 선택</span></div>
     {loading ? <p role="status">수신 대상 불러오는 중...</p> : error ? <p role="alert">{error} <button onClick={() => setAttempt(a => a + 1)}>다시 시도</button></p> : <>
       <div className={styles.searchRow}><div className={styles.searchBox}><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input aria-label="학생 이름 검색" placeholder="학생 이름 검색..." value={search} onChange={e => setSearch(e.target.value)} /></div>
-        {(search || stage.length > 0 || schools.length > 0 || ages.length > 0 || classIds.length > 0) && <button className={styles.reset} onClick={() => { setSearch(''); setStage([]); setSchools([]); setAges([]); setClassIds([]) }}>필터 초기화</button>}
+        {(search || statuses.length > 0 || stage.length > 0 || schools.length > 0 || ages.length > 0 || classIds.length > 0) && <button className={styles.reset} onClick={() => { setSearch(''); setStatuses([]); setStage([]); setSchools([]); setAges([]); setClassIds([]) }}>필터 초기화</button>}
       </div>
+      {filter('분류', Object.values(statusLabels), statuses, setStatuses)}
       {filter('학교급', ['초등', '중등', '고등'], stage, values => { setStage(values); setSchools([]) })}
       {stage.length > 0 && filter('학교', [...new Set(students.filter(s => stage.includes(s.school_type ?? '')).map(s => s.school).filter((v): v is string => !!v))].sort(), schools, setSchools)}
       {filter('나이', [...new Set(students.map(age).filter(Boolean))].sort((a,b) => Number(a)-Number(b)), ages, setAges)}
