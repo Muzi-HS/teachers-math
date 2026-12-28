@@ -1,5 +1,5 @@
 'use client'
-import { ungradedHomeworkLabel } from '@/lib/records'
+import { homeworkMetricLabel } from '@/lib/records'
 import { attendanceLabel, type AttendanceStatus } from '@/lib/record-attendance'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -316,14 +316,12 @@ export default function StudentStatsView(){
                       <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
                         <div>
                           <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>숙제 이행률</p>
-                          {r.hw_rate===-1
-                            ?<p style={{fontSize:13,color:tx3,margin:0}}>숙제 없음</p>
-                            :r.hw_rate===-2
-                            ?<p style={{fontSize:13,color:re,margin:0}}>숙제 미제출</p>
+                          {homeworkMetricLabel(r, 'hw_rate')
+                            ?<p style={{fontSize:13,color: r.hw_rate === -2 && r.attendance_status !== 'absence' ? re : tx3,margin:0}}>{homeworkMetricLabel(r, 'hw_rate')}</p>
                             :<p style={{fontSize:18,fontWeight:700,color:rateColor(r.hw_rate),margin:0,lineHeight:1}}>{r.hw_rate}<span style={{fontSize:11,fontWeight:400,color:tx2}}>%</span></p>
                           }
                         </div>
-                        {r.hw_rate>=0&&(
+                        {!homeworkMetricLabel(r, 'hw_rate') && (
                           <svg width="32" height="32" viewBox="0 0 32 32">
                             <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
                             <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_rate)} strokeWidth={3.2}
@@ -335,12 +333,12 @@ export default function StudentStatsView(){
                       <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
                         <div>
                           <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>숙제 정답률</p>
-                          {r.hw_cor<0
-                            ?<p style={{fontSize:13,color:tx3,margin:0}}>{ungradedHomeworkLabel(r.hw_rate)}</p>
+                          {homeworkMetricLabel(r, 'hw_cor')
+                            ?<p style={{fontSize:13,color:tx3,margin:0}}>{homeworkMetricLabel(r, 'hw_cor')}</p>
                             :<p style={{fontSize:18,fontWeight:700,color:rateColor(r.hw_cor),margin:0,lineHeight:1}}>{r.hw_cor}<span style={{fontSize:11,fontWeight:400,color:tx2}}>%</span></p>
                           }
                         </div>
-                        {r.hw_cor>=0&&(
+                        {!homeworkMetricLabel(r, 'hw_cor') && (
                           <svg width="32" height="32" viewBox="0 0 32 32">
                             <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
                             <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_cor)} strokeWidth={3.2}

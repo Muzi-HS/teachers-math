@@ -1,5 +1,5 @@
 'use client'
-import { ungradedHomeworkLabel } from '@/lib/records'
+import { homeworkMetricLabel } from '@/lib/records'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -21,7 +21,7 @@ const accent = 'var(--student-347653, #347653)', accentText = 'var(--student-326
 const growthBg = 'var(--student-edf4eb, #edf4eb)', growthText = 'var(--student-2a5338, #2a5338)'
 const segActive = 'var(--student-1c5939, #1c5939)'
 
-type Rec = { id: number; date: string; content: string; homework: string; hw_rate: number; hw_cor: number; class_id: number | null }
+type Rec = { attendance_status?: string; id: number; date: string; content: string; homework: string; hw_rate: number; hw_cor: number; class_id: number | null }
 type ClassInfo = { id: number; name: string; days: string; time: string | null }
 
 
@@ -151,8 +151,8 @@ export default function StudentHome() {
             {rec?.homework || '등록된 숙제가 없습니다'}
           </p>
           {rec && <div style={{ display: 'flex', gap: 16, padding: '12px 0', fontSize: 11, color: tx2 }}>
-            <span>숙제 이행률 <b style={{ color: accentText }}>{rec.hw_rate >= 0 ? `${rec.hw_rate}%` : '기록 없음'}</b></span>
-            <span>정답률 <b style={{ color: accentText }}>{rec.hw_cor >= 0 ? `${rec.hw_cor}%` : ungradedHomeworkLabel(rec.hw_rate)}</b></span>
+            <span>숙제 이행률 <b style={{ color: accentText }}>{rec.attendance_status === 'absence' ? '결석' : rec.hw_rate >= 0 ? `${rec.hw_rate}%` : '기록 없음'}</b></span>
+            <span>정답률 <b style={{ color: accentText }}>{homeworkMetricLabel(rec, 'hw_cor') ?? `${rec.hw_cor}%`}</b></span>
           </div>}
           <button onClick={() => router.push('/student/records')} style={{
             width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 48,

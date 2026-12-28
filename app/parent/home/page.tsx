@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { useParentChild } from '../layout'
-import { ungradedHomeworkLabel, RecordComment, groupCommentsByRecord } from '@/lib/records'
+import { homeworkMetricLabel, RecordComment, groupCommentsByRecord } from '@/lib/records'
 import TodayClassBanner from '@/components/TodayClassBanner'
 import ParentAttendance from '@/components/ParentAttendance'
 import ParentChildSelect from '@/components/ParentChildSelect'
@@ -149,13 +149,13 @@ export default function ParentHome() {
                 <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>
                   <p style={{ fontSize: 11, color: accent, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 이행률</p>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                    {rec.hw_rate < 0 ? <span style={{ fontSize: 11, color: rec.hw_rate === -2 ? re : tx3 }}>{rec.hw_rate === -2 ? '숙제 미제출' : '숙제 없음'}</span> : <><b style={{ fontSize: 18, color: rateColor(rec.hw_rate) }}>{rec.hw_rate}<small style={{ fontWeight: 400 }}>%</small></b><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth="3.2"/><circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(rec.hw_rate)} strokeWidth="3.2" strokeDasharray="78.5" strokeDashoffset={78.5 * (1 - rec.hw_rate / 100)} strokeLinecap="round" transform="rotate(-90 16 16)"/></svg></>}
+                    {homeworkMetricLabel(rec, 'hw_rate') ? <span style={{ fontSize: 11, color: rec.hw_rate === -2 ? re : tx3 }}>{homeworkMetricLabel(rec, 'hw_rate')}</span> : <><b style={{ fontSize: 18, color: rateColor(rec.hw_rate) }}>{rec.hw_rate}<small style={{ fontWeight: 400 }}>%</small></b><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth="3.2"/><circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(rec.hw_rate)} strokeWidth="3.2" strokeDasharray="78.5" strokeDashoffset={78.5 * (1 - rec.hw_rate / 100)} strokeLinecap="round" transform="rotate(-90 16 16)"/></svg></>}
                   </div>
                 </div>
                 <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>
                   <p style={{ fontSize: 11, color: accent, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 정답률</p>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                    {rec.hw_cor < 0 ? <span style={{ fontSize: 11, color: tx3 }}>{ungradedHomeworkLabel(rec.hw_rate)}</span> : <><b style={{ fontSize: 18, color: rateColor(rec.hw_cor) }}>{rec.hw_cor}<small style={{ fontWeight: 400 }}>%</small></b><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth="3.2"/><circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(rec.hw_cor)} strokeWidth="3.2" strokeDasharray="78.5" strokeDashoffset={78.5 * (1 - rec.hw_cor / 100)} strokeLinecap="round" transform="rotate(-90 16 16)"/></svg></>}
+                    {homeworkMetricLabel(rec, 'hw_cor') ? <span style={{ fontSize: 11, color: tx3 }}>{homeworkMetricLabel(rec, 'hw_cor')}</span> : <><b style={{ fontSize: 18, color: rateColor(rec.hw_cor) }}>{rec.hw_cor}<small style={{ fontWeight: 400 }}>%</small></b><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth="3.2"/><circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(rec.hw_cor)} strokeWidth="3.2" strokeDasharray="78.5" strokeDashoffset={78.5 * (1 - rec.hw_cor / 100)} strokeLinecap="round" transform="rotate(-90 16 16)"/></svg></>}
                   </div>
                 </div>
                 {rec.attitude != null && <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>

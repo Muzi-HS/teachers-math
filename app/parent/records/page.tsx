@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { useParentChild } from '../layout'
 import { IconArrowUp, IconInbox, IconSend, IconPencil } from '@/components/icons'
-import { ungradedHomeworkLabel, RecordComment, groupCommentsByRecord } from '@/lib/records'
+import { homeworkMetricLabel, RecordComment, groupCommentsByRecord } from '@/lib/records'
 import TestResultCard from '@/components/TestResultCard'
 import HomeworkStatsView from '@/components/HomeworkStatsView'
 import TodayClassBanner from '@/components/TodayClassBanner'
@@ -234,13 +234,11 @@ export default function ParentRecords() {
                   <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>
                     <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 이행률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                      {r.hw_rate === -1
-                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>숙제 없음</p>
-                        : r.hw_rate === -2
-                        ? <p style={{ fontSize: 12, color: re, margin: 0, whiteSpace: 'nowrap' }}>숙제 미제출</p>
+                      {homeworkMetricLabel(r, 'hw_rate')
+                        ? <p style={{ fontSize: 12, color: r.hw_rate === -2 && r.attendance_status !== 'absence' ? re : tx3, margin: 0, whiteSpace: 'nowrap' }}>{homeworkMetricLabel(r, 'hw_rate')}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_rate), margin: 0, lineHeight: 1, whiteSpace: 'nowrap' }}>{r.hw_rate}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
-                      {r.hw_rate >= 0 && (
+                      {!homeworkMetricLabel(r, 'hw_rate') && (
                         <svg width="28" height="28" viewBox="0 0 32 32" style={{ flexShrink: 0 }}>
                           <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
                           <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_rate)} strokeWidth={3.2}
@@ -253,11 +251,11 @@ export default function ParentRecords() {
                   <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>
                     <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 정답률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                      {r.hw_cor < 0
-                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>{ungradedHomeworkLabel(r.hw_rate)}</p>
+                      {homeworkMetricLabel(r, 'hw_cor')
+                        ? <p style={{ fontSize: 12, color: tx3, margin: 0, whiteSpace: 'nowrap' }}>{homeworkMetricLabel(r, 'hw_cor')}</p>
                         : <p style={{ fontSize: 18, fontWeight: 700, color: rateColor(r.hw_cor), margin: 0, lineHeight: 1, whiteSpace: 'nowrap' }}>{r.hw_cor}<span style={{ fontSize: 11, fontWeight: 400, color: tx2 }}>%</span></p>
                       }
-                      {r.hw_cor >= 0 && (
+                      {!homeworkMetricLabel(r, 'hw_cor') && (
                         <svg width="28" height="28" viewBox="0 0 32 32" style={{ flexShrink: 0 }}>
                           <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
                           <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_cor)} strokeWidth={3.2}

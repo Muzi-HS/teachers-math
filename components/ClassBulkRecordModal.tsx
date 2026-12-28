@@ -264,8 +264,8 @@ export default function ClassBulkRecordModal({
       const row = {
         student_id: sid, date: bulkDate, class_id: classId,
         content: f.content, homework: f.homework,
-        hw_rate: f.hw_rate_na ? -1 : f.hw_not_submitted ? -2 : (f.hw_rate === '' ? 0 : f.hw_rate),
-        hw_cor: f.hw_rate_na || f.hw_not_submitted || f.hw_cor_na ? -1 : (f.hw_cor === '' ? 0 : f.hw_cor),
+        hw_rate: f.attendance_status === 'absence' || f.hw_rate_na ? -1 : f.hw_not_submitted ? -2 : (f.hw_rate === '' ? 0 : f.hw_rate),
+        hw_cor: f.attendance_status === 'absence' || f.hw_rate_na || f.hw_not_submitted || f.hw_cor_na ? -1 : (f.hw_cor === '' ? 0 : f.hw_cor),
         attitude: f.attitude,
         attendance_status: f.attendance_status ?? (f.late ? 'late' : 'on_time'), late: f.attendance_status ? f.attendance_status === 'late' : f.late, has_test: f.has_test, feedback: f.feedback, is_draft: false,
       }
@@ -467,7 +467,8 @@ export default function ClassBulkRecordModal({
             const s = students.find(x => x.id === sid)
             if (!s) return null
             const f = bulkForms[sid] || BLANK_REC(sid)
-            const homeworkStatus = f.hw_rate_na ? '숙제 없음' : f.hw_not_submitted ? '숙제 미제출' : null
+            const absent = f.attendance_status === 'absence'
+            const homeworkStatus = absent ? '결석' : f.hw_rate_na ? '숙제 없음' : f.hw_not_submitted ? '숙제 미제출' : null
             const showT = bulkShowTest[sid] || false
             return (
               <div key={sid} className="bcr-bulk-form">
@@ -491,22 +492,24 @@ export default function ClassBulkRecordModal({
                   <div className="bcr-fg">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 5 }}>
                       <label className="bcr-lb" style={{ margin: 0 }}>숙제 이행률 (%)</label>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, cursor: 'pointer', color: f.hw_rate_na ? re : tx3 }}>
-                          <input type="checkbox" checked={!!f.hw_rate_na}
-                            onChange={e => { const c = e.target.checked; setBF(sid, 'hw_rate_na', c); if (c) setBF(sid, 'hw_not_submitted', false) }}
-                            style={{ cursor: 'pointer' }} />
-                          숙제 없음
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, cursor: 'pointer', color: f.hw_not_submitted ? re : tx3 }}>
-                          <input type="checkbox" checked={!!f.hw_not_submitted}
-                            onChange={e => { const c = e.target.checked; setBF(sid, 'hw_not_submitted', c); if (c) setBF(sid, 'hw_rate_na', false) }}
-                            style={{ cursor: 'pointer' }} />
-                          숙제 미제출
-                        </label>
-                      </div>
+                      {absent ? <span style={{ fontSize: 12, color: tx2 }}>결석</span> : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, cursor: 'pointer', color: f.hw_rate_na ? re : tx3 }}>
+                            <input type="checkbox" checked={!!f.hw_rate_na}
+                              onChange={e => { const c = e.target.checked; setBF(sid, 'hw_rate_na', c); if (c) setBF(sid, 'hw_not_submitted', false) }}
+                              style={{ cursor: 'pointer' }} />
+                            숙제 없음
+                          </label>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, cursor: 'pointer', color: f.hw_not_submitted ? re : tx3 }}>
+                            <input type="checkbox" checked={!!f.hw_not_submitted}
+                              onChange={e => { const c = e.target.checked; setBF(sid, 'hw_not_submitted', c); if (c) setBF(sid, 'hw_rate_na', false) }}
+                              style={{ cursor: 'pointer' }} />
+                            숙제 미제출
+                          </label>
+                        </div>
+                      )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {!absent && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input type="number" className="bcr-fi no-spinner" min={0} max={100}
                         value={f.hw_rate_na || f.hw_not_submitted ? '' : f.hw_rate}
                         disabled={!!f.hw_rate_na || !!f.hw_not_submitted}
@@ -515,7 +518,7 @@ export default function ClassBulkRecordModal({
                         style={{ width: 80, textAlign: 'center', opacity: f.hw_rate_na || f.hw_not_submitted ? 0.4 : 1, background: f.hw_rate_na || f.hw_not_submitted ? bg : '#fff' }}
                         placeholder={f.hw_rate_na ? '해당없음' : f.hw_not_submitted ? '미제출' : '입력'} />
                       <span style={{ color: f.hw_rate_na || f.hw_not_submitted ? tx3 : tx2 }}>%</span>
-                    </div>
+                    </div>}
                   </div>
                   <div className="bcr-fg">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 5 }}>

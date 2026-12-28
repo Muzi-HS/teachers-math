@@ -42,3 +42,11 @@ export function ungradedHomeworkLabel(homeworkRate: number) {
   if (homeworkRate === -2) return '숙제 미제출'
   return '채점 안함'
 }
+
+export function homeworkMetricLabel(
+  record: { attendance_status?: string | null; hw_rate: number; hw_cor: number },
+  metric: 'hw_rate' | 'hw_cor',
+) {
+  if (record.attendance_status === 'absence') return '결석'
+  return record[metric] < 0 ? ungradedHomeworkLabel(record.hw_rate) : null
+}
