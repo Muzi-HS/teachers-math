@@ -34,6 +34,9 @@ type Rec = RecForm & {
   }[]
 }
 
+const classHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
+const classMinutes = ['00', '10', '20', '30', '40', '50']
+
 const wa = 'var(--ui-warning)'
 
 function rateColor(v: number) { return v >= 80 ? 'var(--ui-success)' : v >= 60 ? 'var(--ui-warning)' : 'var(--ui-danger)' }
@@ -844,48 +847,42 @@ export default function ClassesPage() {
             </div>
           </div>
 
-          {/* 시간 선택 — 시작/종료 드롭다운 + 직접 입력 */}
           <div className="fg">
-            <label className="lb">수업 시간</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <select
-                className="fsel"
-                style={{ width: 'auto', flex: 1 }}
-                value={clsForm.time.split('~')[0]?.trim() || ''}
-                onChange={e => {
-                  const end = clsForm.time.split('~')[1]?.trim() || ''
-                  setClsForm(f => ({ ...f, time: end ? `${e.target.value} ~ ${end}` : e.target.value }))
-                }}
-              >
-                <option value="">시작 시간</option>
-                {Array.from({ length: 28 }).map((_, i) => {
-                  const h = Math.floor(i / 2) + 9 // 09:00 ~ 22:30
-                  const m = i % 2 === 0 ? '00' : '30'
-                  const label = `${String(h).padStart(2, '0')}:${m}`
-                  return <option key={label} value={label}>{label}</option>
-                })}
-              </select>
-              <span style={{ color: tx3, fontSize: 13 }}>~</span>
-              <select
-                className="fsel"
-                style={{ width: 'auto', flex: 1 }}
-                value={clsForm.time.split('~')[1]?.trim() || ''}
-                onChange={e => {
-                  const start = clsForm.time.split('~')[0]?.trim() || ''
-                  setClsForm(f => ({ ...f, time: `${start} ~ ${e.target.value}` }))
-                }}
-              >
-                <option value="">종료 시간</option>
-                {Array.from({ length: 28 }).map((_, i) => {
-                  const h = Math.floor(i / 2) + 9
-                  const m = i % 2 === 0 ? '00' : '30'
-                  const label = `${String(h).padStart(2, '0')}:${m}`
-                  return <option key={label} value={label}>{label}</option>
-                })}
-              </select>
+            <label className="lb" htmlFor="class-time">수업 시간</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 8 }}>
+              {['시작', '종료'].map((label, index) => {
+                const times = clsForm.time.split('~').map(part => part.trim())
+                const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(times[index] || '')
+                const hour = match?.[1].padStart(2, '0') ?? ''
+                const minute = match?.[2] ?? ''
+                function updateTime(value: string) {
+                  times[index] = value
+                  const time = times[1] ? `${times[0] || ''} ~ ${times[1]}` : times[0] || ''
+                  setClsForm(f => ({ ...f, time }))
+                }
+                return (
+                  <div key={label}>
+                    <div className="lb">{label} 시간</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                      <select className="fsel" aria-label={`${label} 시`} value={hour}
+                        onChange={e => updateTime(e.target.value ? `${e.target.value}:${minute || '00'}` : '')}>
+                        <option value="">시</option>
+                        {classHours.map(h => <option key={h} value={h}>{h}시</option>)}
+                      </select>
+                      <select className="fsel" aria-label={`${label} 분`} value={minute} disabled={!hour}
+                        onChange={e => updateTime(`${hour}:${e.target.value}`)}>
+                        {!minute && <option value="">분</option>}
+                        {minute && !classMinutes.includes(minute) && <option value={minute}>{minute}분</option>}
+                        {classMinutes.map(m => <option key={m} value={m}>{m}분</option>)}
+                      </select>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
             <input
               className="fi"
+              id="class-time"
               value={clsForm.time}
               onChange={e => setClsForm(f => ({ ...f, time: e.target.value }))}
               placeholder="직접 입력도 가능 (예: 오후 4:00~6:00)"
