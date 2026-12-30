@@ -19,7 +19,7 @@ test('administrators can moderate staff replies while parent messages stay prote
       CREATE FUNCTION is_teacher_or_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT get_my_role() IN ('teacher','admin') $$;
       INSERT INTO records (id) VALUES (1);
     `)
-    for (const file of ['record_comments_migration.sql', 'record_comment_moderation_migration.sql', 'inquiries_migration.sql', 'staff_reply_moderation_migration.sql']) {
+    for (const file of ['record_comments_migration.sql', 'record_comment_moderation_migration.sql', 'inquiries_migration.sql', 'staff_reply_moderation_migration.sql', 'teacher_record_reply_moderation_migration.sql']) {
       await db.exec(readFileSync(new URL('../supabase/' + file, import.meta.url), 'utf8'))
     }
     await db.exec(`
@@ -39,11 +39,15 @@ test('administrators can moderate staff replies while parent messages stay prote
         (1,'admin','00000000-0000-0000-0000-000000000001','own reply'),
         (1,'admin','00000000-0000-0000-0000-000000000002','other teacher reply')`)
       await db.exec("SET test.role = 'teacher'")
+      const teacherReplyCount = table === 'record_comments' ? 2 : 0
+      assert.equal((await db.query(`UPDATE ${table} SET content='teacher edit' RETURNING id`)).rows.length, teacherReplyCount)
+      assert.equal((await db.query(`DELETE FROM ${table} WHERE content='teacher edit' AND sender_teacher_id='00000000-0000-0000-0000-000000000002' RETURNING id`)).rows.length, teacherReplyCount ? 1 : 0)
+      await db.exec("SET test.role = 'assistant'")
       assert.equal((await db.query(`UPDATE ${table} SET content='denied' RETURNING id`)).rows.length, 0)
       assert.equal((await db.query(`DELETE FROM ${table} RETURNING id`)).rows.length, 0)
       await db.exec("SET test.role = 'admin'")
-      assert.equal((await db.query(`UPDATE ${table} SET content='edited' RETURNING id`)).rows.length, 2)
-      assert.equal((await db.query(`DELETE FROM ${table} RETURNING id`)).rows.length, 2)
+      assert.equal((await db.query(`UPDATE ${table} SET content='edited' RETURNING id`)).rows.length, teacherReplyCount ? 1 : 2)
+      assert.equal((await db.query(`DELETE FROM ${table} RETURNING id`)).rows.length, teacherReplyCount ? 1 : 2)
       assert.deepEqual((await db.query(`SELECT content FROM ${table}`)).rows, [{ content: 'question' }])
     }
     assert.equal(await summary(), 'question')

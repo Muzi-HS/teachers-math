@@ -53,6 +53,7 @@ function fmtDate(dt: string) {
 
 export default function RecordsPage() {
   const { teacher, role } = useAuth()
+  const canModerateReplies = role === 'admin' || role === 'teacher'
   const { mobileMode } = useMobileMode()
   const [students, setStudents] = useState<Student[]>([])
   const [classes,  setClasses]  = useState<Class_[]>([])
@@ -265,7 +266,7 @@ export default function RecordsPage() {
   }
 
   async function moderateComment(comment: RecordComment, content: string | null) {
-    if (role !== 'admin' || comment.sender_type !== 'admin' || savingComment || content === '') return
+    if (!canModerateReplies || comment.sender_type !== 'admin' || savingComment || content === '') return
     if (content === null && !window.confirm('이 메시지를 삭제하시겠습니까?')) return
     setSavingComment(true)
     try {
@@ -828,7 +829,7 @@ export default function RecordsPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10, maxHeight: 260, overflowY: 'auto' }}>
                       {(commentsByRecord[r.id] ?? []).map(c => {
                         const isAdmin = c.sender_type === 'admin'
-                        const canManageReply = role === 'admin' && isAdmin
+                        const canManageReply = canModerateReplies && isAdmin
                         const editing = canManageReply && commentEdit?.id === c.id
                         return (
                           <div key={c.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isAdmin ? 'flex-end' : 'flex-start' }}>
@@ -861,7 +862,7 @@ export default function RecordsPage() {
                       })}
                     </div>
 
-                    {!(role === 'admin' && commentEdit && commentsByRecord[r.id]?.some(c => c.id === commentEdit.id)) && <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
+                    {!(canModerateReplies && commentEdit && commentsByRecord[r.id]?.some(c => c.id === commentEdit.id)) && <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
                       <AutoGrowTextarea
                         value={replyDrafts[r.id] ?? ''}
                         onChange={e => {
