@@ -400,6 +400,14 @@ export default function ClassesPage() {
     .fg{display:flex;flex-direction:column;}
     .fsel{padding:9px 11px;border:1.5px solid ${bd};border-radius:8px;font-size:13px;font-family:inherit;color:${tx};outline:none;background:#fff;width:100%;}
     .fsel:focus{border-color:${navy};}
+    @media screen and (max-width: 700px) {
+      .class-detail-heading { flex-direction:column; align-items:stretch !important; gap:10px; }
+      .class-detail-heading > div:last-child { flex-wrap:wrap; }
+      .class-list-row { display:grid !important; grid-template-columns:4px minmax(0,1fr); }
+      .class-list-row > :first-child { grid-row:1 / span 2; }
+      .class-row-actions { grid-column:2; flex-wrap:wrap; }
+      .class-row-actions button { min-height:36px; }
+    }
   `
 
   return (
@@ -461,6 +469,7 @@ export default function ClassesPage() {
                   return (
                     <div
                       key={c.id}
+                      className="class-list-row"
                       onClick={() => goDetail(c)}
                       style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: idx < group.length - 1 ? `1px solid ${bd}` : 'none', cursor: 'pointer', opacity: c.active === false ? 0.55 : 1 }}
                       onMouseEnter={e => (e.currentTarget.style.background = navyM)}
@@ -481,7 +490,7 @@ export default function ClassesPage() {
                         </div>}
                       </div>
                       {canManageClassInfo && (
-                        <div style={{ display: 'flex', gap: 5 }} onClick={e => e.stopPropagation()}>
+                        <div className="class-row-actions" style={{ display: 'flex', gap: 5 }} onClick={e => e.stopPropagation()}>
                         <button className="bout" onClick={() => toggleClsActive(c)} style={{ color: c.active === false ? gr : wa, borderColor: c.active === false ? 'var(--ui-success-border)' : 'var(--ui-warning-border)' }}>
                             {c.active === false ? '활성화' : '비활성화'}
                           </button>
@@ -514,7 +523,7 @@ export default function ClassesPage() {
       {/* ════ 반 상세 (v18: pg-clsdt) ════ */}
       {view === 'detail' && detailCls && <>
         <div className="bc"><span onClick={() => backTo('list')}>반 관리</span><span>›</span><span>{detailCls.name}</span></div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+        <div className="class-detail-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>{detailCls.name}</h1>

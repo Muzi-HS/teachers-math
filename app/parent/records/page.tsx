@@ -224,7 +224,7 @@ export default function ParentRecords() {
                 </div>
 
                 {/* 이행률/정답률/태도 — 원형 게이지 */}
-                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                <div className="lesson-metrics" style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
                   <div style={{ flex: 1, minWidth: 0, background: bg, borderRadius: 10, padding: '8px 10px' }}>
                     <p style={{ fontSize: 11, color: navy, fontWeight: 600, margin: '0 0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>숙제 이행률</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>

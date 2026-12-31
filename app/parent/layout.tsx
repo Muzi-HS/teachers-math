@@ -293,7 +293,7 @@ function ParentLayoutContent({ children }: { children: React.ReactNode }) {
             <span style={{ fontSize: 11, color: '#627668', whiteSpace: 'nowrap' }}>학부모님</span>
           ) : (
             <div style={{ maxWidth: 'min(36vw, 180px)', minWidth: 0 }}>
-              <ParentChildSelect childList={childList} value={selChild} onChange={setSelChild} />
+              <ParentChildSelect compact childList={childList} value={selChild} onChange={setSelChild} />
             </div>
           )}
           <button

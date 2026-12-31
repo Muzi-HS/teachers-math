@@ -473,6 +473,10 @@ export default function ClassBulkRecordModal({
     .bcr-bprim:hover{background:var(--ui-primary-hover);}
     .bcr-bgold{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;border:none;background:${gold};color:var(--ui-primary-text);font-family:inherit;}
     .bcr-modal{width:820px;}
+    @media screen and (max-width:600px) {
+      .bcr-fr { grid-template-columns:minmax(0,1fr); }
+      .bcr-bulk-form { padding:12px; }
+    }
     .bcr-content-hw{display:flex;flex-direction:column;gap:10px;margin-bottom:10px;}
     .bcr-grid{display:flex;flex-direction:column;}
     .bcr-grid > .bcr-bulk-form{width:100%;}

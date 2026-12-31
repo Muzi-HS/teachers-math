@@ -20,7 +20,7 @@ export default function TeachingMethodSection() {
   return (
     <section id="lpv-teaching" style={{ background: '#FBFAF6', padding: '120px 20px' }}>
       <style>{`
-        .lpv-method-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));max-width:1040px;margin:0 auto;gap:0}
+        .lpv-method-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));max-width:1040px;margin:0 auto;gap:0}
         .lpv-method-item{padding:8px 40px}
         .lpv-method-item + .lpv-method-item{border-left:1px solid ${line}}
         @media (max-width:760px){

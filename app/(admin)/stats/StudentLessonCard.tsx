@@ -22,7 +22,7 @@ export default function StudentLessonCard({ record: r }: { record: Rec }) {
   </div>
 
   {/* 이행률/정답률/태도 — 원형 게이지 */}
-  <div style={{display:'flex',gap:8,marginBottom:10}}>
+  <div className={styles.measurements} style={{display:'flex',gap:8,marginBottom:10}}>
     <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
       <div>
         <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>숙제 이행률</p>

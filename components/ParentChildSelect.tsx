@@ -2,15 +2,23 @@
 
 type Props = {
   childList: { id: number; name: string }[]
+  compact?: boolean
   value: number | null
   onChange: (id: number) => void
 }
 
-export default function ParentChildSelect({ childList, value, onChange }: Props) {
+export default function ParentChildSelect({ childList, value, onChange, compact }: Props) {
   if (childList.length === 0) return null
   if (childList.length === 1) {
     return <span style={{ fontSize: 13, fontWeight: 600, color: '#2B6B45', overflowWrap: 'anywhere' }}>{childList[0].name}</span>
   }
+
+  if (compact) return (
+      <select className="parent-child-picker" aria-label="자녀 선택" value={value ?? ''} onChange={e => onChange(Number(e.target.value))}>
+        {value === null && <option disabled value="">자녀 선택</option>}
+        {childList.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
+      </select>
+  )
 
   return (
     <div role="group" aria-label="자녀 선택" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>

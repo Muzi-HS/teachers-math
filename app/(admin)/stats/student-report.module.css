@@ -69,3 +69,11 @@
     -webkit-print-color-adjust: exact;
   }
 }
+
+@media screen and (max-width: 440px) {
+  .settings { padding: 14px 16px; }
+  .options { grid-template-columns: 1fr; }
+  .settings label { min-height: 40px; }
+  .trigger { flex: none; white-space: nowrap; }
+  .dates { grid-template-columns: minmax(0,1fr); }
+}

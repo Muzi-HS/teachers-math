@@ -186,10 +186,16 @@ function AdminDashboard(){
     @media(max-width:700px){
       .dashboard-stats{gap:8px;}
       .dashboard-alert span{font-size:11px;}
-      .dashboard-time{width:52px;font-size:12px;}
+      .dashboard-time{width:auto;min-width:62px;white-space:nowrap;font-size:12px;}
       .dashboard-page .schedule-row{gap:8px;flex-wrap:wrap;}
       .dashboard-page .ui-btn{padding:8px 10px;font-size:12px;}
       .dashboard-page .stat-card{padding:12px 10px !important;}
+    }
+    @media screen and (max-width:420px) {
+      .dashboard-alert { padding:12px 4px; }
+      .dashboard-alert span { word-break:keep-all; }
+      .dashboard-page .schedule-row:has(.dashboard-class) { display:grid;grid-template-columns:auto minmax(0,1fr); }
+      .schedule-row:has(.dashboard-class) > .ui-btn { grid-column:2;justify-self:start; }
     }
   `
 

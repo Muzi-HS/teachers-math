@@ -730,7 +730,7 @@ export default function StudentsPage() {
                     const setVal = type === '초등' ? setSchoolElementary : type === '중등' ? setSchoolMiddle : setSchoolHigh
                     const col = SCHOOL_COLORS[type]
                     return (
-                      <div key={type} style={{ display:'flex',alignItems:'center',gap:8 }}>
+                      <div key={type} className="student-school-row" style={{ display:'flex',alignItems:'center',gap:8 }}>
                         <span className="badge" style={{ background:enabled?col.bg:bg, color:enabled?col.color:tx3, flexShrink:0, minWidth:64, justifyContent:'center' }}>
                           {SCHOOL_LABELS[type]}
                         </span>

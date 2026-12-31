@@ -192,7 +192,7 @@ body:has(.iq-composer textarea:focus) .mnav-bar { display: none !important; }
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ui-text-3) 44%, var(--ui-surface)) transparent;
 }
-.admin-shell main:has(.staff-dialog, [aria-modal="true"], dialog[open], .cp-modal, .exam-editor-overlay, .add-exam-overlay, .grading-overlay) {
+.admin-shell main:has(.staff-dialog:not(dialog), [aria-modal="true"]:not(dialog), dialog[open], .cp-modal, .exam-editor-overlay, .add-exam-overlay, .grading-overlay) {
   overflow-y: hidden !important;
 }
 .admin-shell .staff-dialog {
@@ -243,4 +243,25 @@ body:has(.iq-composer textarea:focus) .mnav-bar { display: none !important; }
 @media (max-width:600px) {
   .admin-shell .staff-dialog-head, .admin-shell .staff-dialog-foot { padding:12px 16px !important; }
   .admin-shell .staff-close, .admin-shell .staff-mode button { min-height:40px; }
+}
+
+@media screen and (max-width: 700px) {
+  :is(.admin-shell main, .parent-main, .student-main) :is(h1, h2, h3, p, legend, label) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  :is(.admin-shell main, .parent-main, .student-main) :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+  :is(.mnav-tab, .student-nav button, .parent-nav button) { min-width: 0; white-space: nowrap; }
+  .admin-shell :is(.bout, .bgold, .bdng, .bcr-bout, .bcr-bprim, .staff-close) { white-space: nowrap; }
+  .admin-shell .staff-dialog-foot { flex-wrap: wrap; gap: 8px; }
+  .student-school-row { display: grid !important; grid-template-columns: 1fr auto; }
+  .student-school-row > span { justify-self: start; }
+  .student-school-row > label { grid-column: 2; grid-row: 1; }
+  .student-school-row > input { grid-column: 1 / -1; }
+}
+
+.parent-child-picker { max-width:100%; min-height:40px; padding:4px 8px; border:1px solid var(--ui-border); border-radius:8px; background:var(--ui-surface); color:var(--ui-primary); font:inherit; }
+@media screen and (max-width:420px) {
+  .lesson-metrics { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lesson-metrics > :nth-child(3) { grid-column:1 / -1; flex-direction:row !important; align-items:center; justify-content:space-between !important; gap:8px; }
 }
