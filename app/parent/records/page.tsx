@@ -148,14 +148,8 @@ export default function ParentRecords() {
       setRecs(rs => rs.map(r => r.id === recId ? { ...r, viewed_at: nowIso } : r))
     }
 
-    fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-push-admin`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}` },
-      body: JSON.stringify({
-        title: '티처스 수학학원',
-        body: `학부모 의견이 등록되었습니다.`,
-        link: '/records',
-      }),
+    void supabase.functions.invoke('send-record-feedback', {
+      body: { session_token: parent.sessionToken, comment_id: (data as RecordComment).id },
     }).catch(() => {})
   }
 

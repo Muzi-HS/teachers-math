@@ -94,6 +94,9 @@ export default function ParentHome() {
       .single()
     setSending(false)
     if (error) return
+    void supabase.functions.invoke('send-record-feedback', {
+      body: { session_token: parent.sessionToken, comment_id: (data as RecordComment).id },
+    }).catch(() => {})
     setComments(cs => [...cs, data as RecordComment])
     setDraft('')
   }

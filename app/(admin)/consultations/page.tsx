@@ -64,8 +64,8 @@ export default function ConsultationsPage() {
   return (
     <div style={{ padding: mobileMode ? '16px 14px 88px' : '28px 32px', fontFamily: "'Noto Sans KR', sans-serif" }}>
       <style>{`
-        .cs-pill { padding:5px 12px; border-radius:20px; font-size:12px; font-weight:500; cursor:pointer; border:1.5px solid ${bd}; background:#fff; color:${tx2}; font-family:inherit; transition:all .15s; }
-        .cs-pill.active { border-color:${navy}; background:${navy}; color:#fff; font-weight:700; }
+
+
         .cs-status-select { border:none; background:transparent; font-family:inherit; font-size:11.5px; font-weight:600; cursor:pointer; outline:none; }
       `}</style>
 
@@ -78,13 +78,12 @@ export default function ConsultationsPage() {
 
       <div style={{ marginBottom: mobileMode ? 14 : 20 }}>
         <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>상담 신청</h1>
-        {!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>홈페이지 시안의 상담 신청 폼으로 접수된 문의 목록입니다</p>}
       </div>
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+      <div className="section-tabs" style={{ marginBottom: 14 }}>
         {(['all', 'new', 'contacted', 'done'] as const).map(f => (
-          <button key={f} className={`cs-pill${filter === f ? ' active' : ''}`} onClick={() => setFilter(f)}>
-            {f === 'all' ? '전체' : STATUS_LABEL[f]} {f !== 'all' && `(${items.filter(it => it.status === f).length})`}
+          <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? '전체' : STATUS_LABEL[f]} {f !== 'all' && <span>{items.filter(it => it.status === f).length}</span>}
           </button>
         ))}
       </div>

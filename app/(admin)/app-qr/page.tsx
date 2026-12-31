@@ -31,9 +31,6 @@ export default function AppQrPage() {
     <div style={{ padding: mobileMode ? '16px 14px 88px' : '28px 32px', fontFamily: "'Noto Sans KR',sans-serif" }}>
       <div style={{ marginBottom: mobileMode ? 14 : 20 }}>
         <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>앱 설치 · QR</h1>
-        {!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>
-          학부모/선생님께 이 QR코드를 보여주면 스캔 후 홈 화면에 앱처럼 설치할 수 있습니다
-        </p>}
       </div>
 
       <AppInstallButton />

@@ -77,7 +77,6 @@ export default function SeasonTab() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div>
             <p style={{ fontSize: 14, fontWeight: 700, color: tx, margin: 0 }}>계절 효과 사용</p>
-            <p style={{ fontSize: 12, color: tx3, margin: '3px 0 0' }}>OFF 상태에서는 홈페이지에 효과가 전혀 표시되지 않습니다</p>
           </div>
           <button
             role="switch" aria-checked={settings.seasonEffectEnabled}
@@ -103,10 +102,6 @@ export default function SeasonTab() {
               <Radio checked={settings.seasonMode === 'manual'} onChange={() => update('seasonMode', 'manual' as SeasonMode)} label="직접 선택" />
               <Radio checked={settings.seasonMode === 'auto'} onChange={() => update('seasonMode', 'auto' as SeasonMode)} label="자동 (날짜 기준)" />
             </div>
-            <p style={{ fontSize: 11.5, color: tx3, margin: '8px 0 0', lineHeight: 1.6 }}>
-              <strong style={{ color: tx2 }}>직접 선택</strong>: 아래에서 고른 계절을 항상 그대로 사용합니다.<br />
-              <strong style={{ color: tx2 }}>자동</strong>: 오늘 날짜로 계절을 판단해 매번 자동으로 바꿔줍니다 (3~5월 봄, 9~11월 가을, 12~2월 겨울, 6~8월은 효과 없음).
-            </p>
             {settings.seasonMode === 'auto' && (
               <p style={{ fontSize: 11.5, color: tx3, margin: '8px 0 0' }}>
                 오늘 날짜 기준 자동 적용 계절: <strong style={{ color: navy }}>{SEASON_LABEL[autoSeason]}</strong>

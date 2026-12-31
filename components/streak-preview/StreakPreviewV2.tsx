@@ -11,7 +11,7 @@ export default function StreakPreviewV2() {
   const [days, setDays] = useState(10)
   const [claimed, setClaimed] = useState(false)
   const [continued, setContinued] = useState(false)
-  const milestone = Math.min(30, Math.floor(days / 5) * 5)
+  const milestone = Math.min(20, Math.floor(days / 5) * 5)
   const best = Math.max(12, days)
   function reset(value: number) {
     setDays(value)
@@ -30,7 +30,7 @@ export default function StreakPreviewV2() {
         </nav>
         <div className={s.previewTools}>
           <div className={s.versionSwitch} role="group" aria-label="디자인 비교"><button aria-pressed={version === 'old'} onClick={() => setVersion('old')}>기존 UI</button><button aria-pressed={version === 'new'} onClick={() => setVersion('new')}>새로운 UI</button></div>
-          <label>예시 기록 <select value={days} onChange={e => reset(Number(e.target.value))}>{[0, 3, 5, 10, 12, 15, 20, 25, 30, 35].map(day => <option value={day} key={day}>{day}일</option>)}</select></label>
+          <label>예시 기록 <select value={days} onChange={e => reset(Number(e.target.value))}>{[0, 3, 5, 10, 12, 15, 20].map(day => <option value={day} key={day}>{day}일</option>)}</select></label>
         </div>
         <div key={`${kind}-${version}`} className={s.content}>
           {version === 'old' ? <>
@@ -40,7 +40,7 @@ export default function StreakPreviewV2() {
             {kind === 'tree' && <GrowthCard key={`${kind}-${days}`} kind={kind} current={days} best={best} />}
             {kind === 'flame' && <>
               {milestone >= 5 && !continued && <AchievementCard key={milestone} milestone={milestone} claimed={claimed} onClaim={() => setClaimed(true)} onContinue={() => setContinued(true)} />}
-              {continued && <div className={s.continueNotice} role="status"><strong>{milestone < 30 ? `${milestone + 5}일 연속 도전을 이어가요.` : '30일을 넘어 도전을 이어가요.'}</strong><button onClick={() => setContinued(false)}>달성 카드 다시 보기</button></div>}
+              {continued && <div className={s.continueNotice} role="status"><strong>{milestone < 20 ? `${milestone + 5}일 연속 도전을 이어가요.` : '최종 목표를 달성했어요.'}</strong><button onClick={() => setContinued(false)}>달성 카드 다시 보기</button></div>}
               {milestone < 5 && <section className={`${s.card} ${s.achievement}`}><h2>첫 쿠폰까지 {5 - days}일 남았어요.</h2><p className={s.description}>5일 연속 달성하면 쿠폰을 받거나 다음 목표에 도전할 수 있어요.</p></section>}
             </>}
           </>}

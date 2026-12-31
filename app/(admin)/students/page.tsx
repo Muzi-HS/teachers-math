@@ -478,7 +478,6 @@ export default function StudentsPage() {
       <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12,marginBottom:mobileMode?14:20 }}>
         <div>
           <h1 style={{ fontSize:mobileMode?17:21,fontWeight:700,color:tx }}>학생 관리</h1>
-          {(!mobileMode || role === 'teacher') && <p style={{ fontSize:12,color:tx2,marginTop:4 }}>{role === 'teacher' ? '배정된 반의 학생 정보와 연락처를 확인할 수 있습니다.' : '학원에 등록된 전체 학생'}</p>}
         </div>
         <div style={{ display:'flex',alignItems:'center',flexWrap:'wrap',gap:8 }}>
         {canContacts && <button className="bout" style={{ padding:'7px 12px',fontSize:12,minHeight:mobileMode?40:undefined }} onClick={() => setMessageModal(true)}>
@@ -698,10 +697,10 @@ export default function StudentsPage() {
       {/* ══ 등록/수정 모달 ══ */}
       {modal && (
         <div onClick={() => setModal(false)} style={{ position:'fixed',inset:0,background:'rgba(0,0,0,.42)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background:'#fff',borderRadius:12,width:540,maxWidth:'100%',maxHeight:'90vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
-            <div style={{ padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center' }}>
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="학생 등록 및 수정" onClick={e => e.stopPropagation()} style={{ background:'#fff',borderRadius:12,width:540,maxWidth:'100%',maxHeight:'90vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
+            <div className="staff-dialog-head" style={{ padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center' }}>
               <span style={{ fontSize:15,fontWeight:600,color:tx }}>{editId ? '학생 정보 수정' : '학생 등록'}</span>
-              <button onClick={() => setModal(false)} style={{ width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2 }}>×</button>
+              <button className="staff-close" aria-label="닫기" onClick={() => setModal(false)} style={{ width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2 }}>×</button>
             </div>
 
             <div style={{ padding:'18px 22px' }}>
@@ -721,7 +720,7 @@ export default function StudentsPage() {
 
               {/* 학교 정보 */}
               <div style={{ marginBottom:14 }}>
-                <label className="lb">학교 정보 <span style={{ fontWeight:400,color:tx3 }}>(나이에 맞는 항목만 입력 가능)</span></label>
+                <label className="lb">학교 정보 </label>
                 <div style={{ display:'flex',flexDirection:'column',gap:8 }}>
                   {SCHOOL_TYPES.map(type => {
                     const ageOk = formAge >= SCHOOL_MIN_AGE[type]
@@ -806,10 +805,6 @@ export default function StudentsPage() {
                     {editId && <option value="withdrawn">퇴원생</option>}
                   </select>
                 )}
-                <p style={{ fontSize:11,color:tx3,marginTop:6,lineHeight:1.6 }}>
-                  {editId && !form.is_test && form.enrollment_status !== 'withdrawn' ? '퇴원 처리는 학생 목록 또는 상세 화면의 퇴원 버튼을 이용하세요. ' : ''}
-                  미래 등록일은 예비재원생으로 등록되며, 등록일이 되면 자동으로 재원생으로 전환됩니다.
-                </p>
               </div>
 
               {!editId && form.parent_phone && (
@@ -819,7 +814,7 @@ export default function StudentsPage() {
               )}
             </div>
 
-            <div style={{ padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end' }}>
+            <div className="staff-dialog-foot" style={{ padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end' }}>
               <button onClick={() => setModal(false)} style={{ padding:'8px 16px',borderRadius:8,fontSize:13,border:`1px solid ${bd}`,background:'#fff',cursor:'pointer',color:tx2,fontFamily:'inherit' }}>취소</button>
               <button className="bgold" onClick={save} disabled={saving} style={{ opacity:saving?0.7:1 }}>
                 {saving ? '저장 중...' : (editId ? '수정' : '등록')}
@@ -832,8 +827,8 @@ export default function StudentsPage() {
       {/* ══ 학생 상세 모달 ══ */}
       {detailStu && (
         <div onClick={() => setDetailStu(null)} style={{ position:'fixed',inset:0,background:'rgba(0,0,0,.42)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background:'#fff',borderRadius:12,width:480,maxWidth:'100%',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
-            <div style={{ padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center' }}>
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="학생 정보" onClick={e => e.stopPropagation()} style={{ background:'#fff',borderRadius:12,width:480,maxWidth:'100%',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
+            <div className="staff-dialog-head" style={{ padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center' }}>
               <div style={{ display:'flex',alignItems:'center',gap:10 }}>
                 <div style={{ width:40,height:40,borderRadius:'50%',background:navyM,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:700,color:navy }}>
                   {detailStu.name[0]}
@@ -850,7 +845,7 @@ export default function StudentsPage() {
                   <p style={{ fontSize:12,color:tx3,margin:0 }}>{detailStu.birth_year ? `${ageOf(detailStu.birth_year)}세 · ${detailStu.birth_year}년생` : '출생연도 미등록'}</p>
                 </div>
               </div>
-              <button onClick={() => setDetailStu(null)} style={{ width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2 }}>×</button>
+              <button className="staff-close" aria-label="닫기" onClick={() => setDetailStu(null)} style={{ width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2 }}>×</button>
             </div>
 
             <div style={{ padding:'18px 22px' }}>
@@ -965,7 +960,7 @@ export default function StudentsPage() {
 
             </div>
 
-            <div style={{ padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end' }}>
+            <div className="staff-dialog-foot" style={{ padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end' }}>
               {isAdmin && (
                 <button className="bout" onClick={() => { setDetailStu(null); openEdit(detailStu) }}>수정</button>
               )}

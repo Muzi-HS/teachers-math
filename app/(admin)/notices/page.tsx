@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import Image from 'next/image'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -12,7 +12,7 @@ import { resolveNoticeTargetIds, studentIdsOfClass as resolveStudentIdsOfClass }
 import { saveNotice } from '@/lib/notice-save'
 import { navy, navyDk, navyM, gold, goldL, bg, bd, tx, tx2, tx3, re, rbg, gr, gbg } from '@/lib/ui-tokens'
 import BoardRow from '@/components/notices/BoardRow'
-import MessageComposer from '@/components/MessageComposer'
+import { MessageComposerDialog } from '@/components/MessageComposer'
 
 type Notice = {
   id: number
@@ -319,15 +319,17 @@ export default function NoticesPage() {
     return names.length > 0 ? names.join(', ') + ' 학부모' : '학부모'
   }
 
+  const loadOnMount = useEffectEvent(() => { void fetchNotices(); void fetchStudents(); void fetchParentsMap(); void fetchClasses() })
+  const loadDetail = useEffectEvent(fetchComments)
   useEffect(() => {
-    const timer = window.setTimeout(() => { fetchNotices(); fetchStudents(); fetchParentsMap(); fetchClasses() }, 0)
+    const timer = window.setTimeout(() => loadOnMount(), 0)
     return () => window.clearTimeout(timer)
   }, [])
   useEffect(() => {
     if (!detail) return
-    const timer = window.setTimeout(() => { fetchComments(detail.id) }, 0)
+    const timer = window.setTimeout(() => { void loadDetail(detail.id) }, 0)
     return () => window.clearTimeout(timer)
-  }, [detail])
+  }, [detail, teacher?.userId])
 
   const canWrite = role ? can.writeNotice(role as Role) : false
 
@@ -420,7 +422,6 @@ export default function NoticesPage() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: mobileMode ? 14 : 20 }}>
         <div>
           <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>학원 공지사항</h1>
-          {!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>전체 공지사항 관리</p>}
         </div>
         {canWrite && (
           <button className="btn-gold" onClick={openAdd}>
@@ -505,12 +506,12 @@ export default function NoticesPage() {
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)',
           zIndex: 1000, display: 'flex', alignItems: mobileMode ? 'flex-end' : 'center', justifyContent: 'center', padding: mobileMode ? 0 : 16,
         }}>
-          <div onClick={e => e.stopPropagation()} style={{
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="공지 상세" onClick={e => e.stopPropagation()} style={{
             background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, width: mobileMode ? '100%' : 560,
             maxWidth: '100%', maxHeight: mobileMode ? '88vh' : '90vh', overflowY: 'auto',
             boxShadow: '0 20px 60px rgba(0,0,0,.15)',
           }}>
-            <div style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div className="staff-dialog-head" style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
                 <h2 style={{ fontSize: 18, fontWeight: 700, color: tx }}>{detail.title}</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
@@ -523,6 +524,18 @@ export default function NoticesPage() {
                       : <span className="badge-green">학부모 전체공개</span>
                   }
                 </div>
+
+              </div>
+              <button className="staff-close" aria-label="닫기" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2, flexShrink: 0 }}>×</button>
+            </div>
+            <div style={{ borderTop: `1px solid ${bd}`, margin: '16px 22px 0' }} />
+            <div className="ql-editor" style={{ padding: '16px 22px', fontSize: 14, color: tx, lineHeight: 1.8, overflowWrap: 'break-word' }}
+              onClick={e => { const t = e.target as HTMLElement; if (t.tagName === 'IMG') setLightboxSrc((t as HTMLImageElement).src) }}
+              dangerouslySetInnerHTML={{ __html: detail.content }} />
+
+            {/* 댓글 · 대댓글 */}
+            <div style={{ borderTop: `1px solid ${bd}`, margin: '4px 22px 0' }} />
+            <div style={{ padding: '14px 22px 4px' }}>
                 {detail.parent_visible && (targetsByNotice[detail.id]?.length ?? 0) > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
                     {targetsByNotice[detail.id].map(sid => {
@@ -536,17 +549,6 @@ export default function NoticesPage() {
                     })}
                   </div>
                 )}
-              </div>
-              <button onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2, flexShrink: 0 }}>×</button>
-            </div>
-            <div style={{ borderTop: `1px solid ${bd}`, margin: '16px 22px 0' }} />
-            <div className="ql-editor" style={{ padding: '16px 22px', fontSize: 14, color: tx, lineHeight: 1.8, overflowWrap: 'break-word' }}
-              onClick={e => { const t = e.target as HTMLElement; if (t.tagName === 'IMG') setLightboxSrc((t as HTMLImageElement).src) }}
-              dangerouslySetInnerHTML={{ __html: detail.content }} />
-
-            {/* 댓글 · 대댓글 */}
-            <div style={{ borderTop: `1px solid ${bd}`, margin: '4px 22px 0' }} />
-            <div style={{ padding: '14px 22px 4px' }}>
               <p style={{ fontSize: 13, fontWeight: 700, color: tx, marginBottom: 10 }}>댓글 {topComments.length}개</p>
               {commentsLoading ? (
                 <p style={{ fontSize: 12, color: tx3, padding: '10px 0' }}>불러오는 중...</p>
@@ -592,7 +594,7 @@ export default function NoticesPage() {
               ))}
             </div>
 
-            <div style={{ padding: '10px 22px 18px', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
+            <div className="staff-dialog-foot" style={{ padding: '10px 22px 18px', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
               {detail.parent_visible && (role === 'admin' || role === 'teacher') && <button className="btn-outline" onClick={() => setMessageNotice(detail)}>미열람 학부모에게 문자 보내기</button>}
               {canWrite && <button className="btn-outline" onClick={() => openEdit(detail)}>편집</button>}
               <button className="btn-gold" onClick={() => setDetail(null)}>닫기</button>
@@ -601,11 +603,8 @@ export default function NoticesPage() {
         </div>
       )}
 
-      {messageNotice && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-        <div role="dialog" aria-modal="true" aria-label="공지 미열람 학부모 메시지" style={{ background: 'var(--ui-surface, #fff)', borderRadius: 14, width: 900, maxWidth: '100%', maxHeight: '94dvh', overflowY: 'auto' }}>
-          <MessageComposer key={messageNotice.id} noticeId={messageNotice.id} noticeTitle={messageNotice.title} onClose={() => setMessageNotice(null)} />
-        </div>
-      </div>}
+      {messageNotice && <MessageComposerDialog key={messageNotice.id} noticeId={messageNotice.id}
+        noticeTitle={messageNotice.title} onClose={() => setMessageNotice(null)} />}
 
       {/* ── 작성/수정 모달 ── */}
       {modal && (
@@ -613,15 +612,15 @@ export default function NoticesPage() {
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)',
           zIndex: 1000, display: 'flex', alignItems: mobileMode ? 'flex-end' : 'center', justifyContent: 'center', padding: mobileMode ? 0 : 16,
         }}>
-          <div onClick={e => e.stopPropagation()} style={{
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="공지 작성 및 편집" onClick={e => e.stopPropagation()} style={{
             background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, width: mobileMode ? '100%' : 560,
             maxWidth: '100%', maxHeight: mobileMode ? '90vh' : '90vh', overflowY: 'auto',
             boxShadow: '0 20px 60px rgba(0,0,0,.15)',
           }}>
             {/* 모달 헤더 */}
-            <div style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="staff-dialog-head" style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 15, fontWeight: 600, color: tx }}>{editId ? '공지 편집' : '공지 작성'}</span>
-              <button onClick={() => setModal(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2 }}>×</button>
+              <button className="staff-close" aria-label="닫기" onClick={() => setModal(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2 }}>×</button>
             </div>
 
             {/* 모달 바디 */}
@@ -663,9 +662,7 @@ export default function NoticesPage() {
                   {/* 선택된 학생 chips — 바로바로 확인 */}
                   <div className="target-panel-section">
                     <div className="field-label"><span>선택됨</span><span className="field-sub">{form.target_student_ids.length}명</span></div>
-                    {form.target_student_ids.length === 0 ? (
-                      <p style={{ fontSize: 12, color: tx3 }}>반을 누르거나 아래 목록에서 학생을 선택하세요</p>
-                    ) : (
+                    {form.target_student_ids.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {form.target_student_ids.map(sid => (
                           <span key={sid} className="chip">
@@ -753,7 +750,7 @@ export default function NoticesPage() {
             </div>
 
             {/* 모달 푸터 */}
-            <div style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <div className="staff-dialog-foot" style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn-outline" onClick={() => setModal(false)}>취소</button>
               <button className="btn-gold" onClick={save} disabled={saving} style={{ opacity: saving ? .7 : 1 }}>
                 {saving ? '저장 중...' : '저장'}

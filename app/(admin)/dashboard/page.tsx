@@ -9,6 +9,7 @@ import { isUnreadParentComment } from '@/lib/records'
 import { useMobileMode } from '@/context/MobileModeContext'
 import { loadPendingClassSends, ClassBulkSendStatus } from '@/lib/class-bulk-sends'
 import ScheduleUpcoming from '@/components/ScheduleUpcoming'
+import TeacherDashboard from './TeacherDashboard'
 import Card from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
 import PageHeader from '@/components/ui/PageHeader'
@@ -22,7 +23,13 @@ type TodayAtt = { id:number; student_id:number; type:'absence'|'late'; reason:st
 
 const DOW = ['일','월','화','수','목','금','토']
 
-export default function DashboardPage(){
+export default function DashboardPage() {
+  const { role, teacher } = useAuth()
+  if (role === 'teacher' && teacher) return <TeacherDashboard key={teacher.userId} />
+  return role === 'admin' ? <AdminDashboard /> : null
+}
+
+function AdminDashboard(){
   const router = useRouter()
   const { teacher } = useAuth()
   const { mobileMode } = useMobileMode()
@@ -268,7 +275,6 @@ export default function DashboardPage(){
             {pendingResetting ? '초기화 중...' : '초기화'}
           </Button>
         </div>
-        <p style={{ fontSize: 11, color: 'var(--ui-text-3)', margin: '0 0 10px' }}>미공개 수업기록이 남아 있는 운영 중인 반과 반 미지정 기록입니다. 초기화하면 현재 항목을 목록에서 비우며 새 수업기록은 다시 표시됩니다.</p>
         {pendingResetError && <p role="alert" style={{ fontSize: 13, color: 'var(--ui-danger)' }}>목록 초기화에 실패했습니다. 다시 시도해주세요.</p>}
         {pendingLoading ? <p style={{ fontSize: 13, color: 'var(--ui-text-3)' }}>불러오는 중...</p>
           : pendingError ? <p role="alert" style={{ fontSize: 13, color: 'var(--ui-danger)' }}>미발송 반 목록을 불러오지 못했습니다. 새로고침해주세요.</p>

@@ -75,7 +75,7 @@ export default function GiantsPreview({ embedded = false, onAction, initialTab =
   const [showStats, setShowStats] = useState(false)
   const [exam, setExam] = useState<'upcoming' | 'results'>('upcoming')
   const [examOpen, setExamOpen] = useState(false)
-  const days = 25
+  const days = 15
   const tabs: { id: NavTab; label: string }[] = [
     { id: 'homework', label: '홈' }, { id: 'tests', label: '시험' }, { id: 'schedule', label: '학원일정' }, { id: 'notices', label: '공지' }, { id: 'coupons', label: '쿠폰함' },
   ]
@@ -130,7 +130,7 @@ export default function GiantsPreview({ embedded = false, onAction, initialTab =
             확인할 시험 <b>1</b>
           </button>
           <button className={s.scheduleCard} onClick={() => setTab('study')}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><span><strong>나만의 집중 시간</strong><small>타이머 · 스톱워치 · 나의 공부 기록</small></span><span aria-hidden="true">›</span></button>
-          <button className={s.growthSummary} onClick={() => setTab('growth')}><GrowthIllustration kind="tree" stage={4} /><span><strong>25일 연속 숙제 이행</strong><small>차곡차곡 쌓인 나의 학습 습관</small></span><span aria-hidden="true">›</span></button>
+          <button className={s.growthSummary} onClick={() => setTab('growth')}><GrowthIllustration kind="tree" stage={2} /><span><strong>15일 연속 숙제 이행</strong><small>차곡차곡 쌓인 나의 학습 습관</small></span><span aria-hidden="true">›</span></button>
         </>}
         {tab === 'study' && <><BackLink onClick={() => setTab('homework')} /><GiantsPomodoro /></>}
         {tab === 'records' && <>
@@ -139,7 +139,7 @@ export default function GiantsPreview({ embedded = false, onAction, initialTab =
           <button className={s.textButton} onClick={() => setShowStats(value => !value)}>{showStats ? '기록 보기' : '통계 보기'} <span>→</span></button>
           {showStats ? <><div className={s.previewStats}><div>숙제 이행률 평균 <b>{Math.round(selectedLessons.reduce((a, l) => a + l.hwRate, 0) / selectedLessons.length)}%</b></div><div>숙제 정답률 평균 <b>{Math.round(selectedLessons.reduce((a, l) => a + l.hwCor, 0) / selectedLessons.length)}%</b></div></div><PreviewTrend lessons={selectedLessons} field="hwRate" title="숙제 이행률 추이" /><PreviewTrend lessons={selectedLessons} field="hwCor" title="숙제 정답률 추이" /></> : <><p className={s.sectionNote}>{classes[classIndex]} · 최근 수업</p>{selectedLessons.map(lesson => <RecordCard key={lesson.date} lesson={lesson} />)}</>}
         </>}
-        {tab === 'growth' && <><BackLink onClick={() => setTab('homework')} /><section className={s.growthDetail}><h3>꾸준히 쌓이는 나의 성장</h3><div className={s.progress}><div className={s.progressLine}><span style={{ width: `${(days - 5) / 25 * 100}%` }} /></div><ol>{[5,10,15,20,25,30].map(day => <li key={day} aria-current={day === days ? 'step' : undefined}><span data-reached={day <= days} />{day}일</li>)}</ol></div><div className={s.largeTree}><GrowthIllustration kind="tree" stage={days / 5 - 1} current /></div><strong className={s.growthNumber}>{days}일 연속 달성</strong><p>꾸준한 습관이 자라고 있어요.</p><div className={s.growthFooter}><span>최고 기록 <b>25일</b></span><span>다음 성장까지 <b>5일</b></span></div></section></>}
+        {tab === 'growth' && <><BackLink onClick={() => setTab('homework')} /><section className={s.growthDetail}><h3>꾸준히 쌓이는 나의 성장</h3><div className={s.progress}><div className={s.progressLine}><span style={{ width: `${(days - 5) / 15 * 100}%` }} /></div><ol>{[5,10,15,20].map(day => <li key={day} aria-current={day === days ? 'step' : undefined}><span data-reached={day <= days} />{day}일</li>)}</ol></div><div className={s.largeTree}><GrowthIllustration kind="tree" stage={days / 5 - 1} current /></div><strong className={s.growthNumber}>{days}일 연속 달성</strong><p>꾸준한 습관이 자라고 있어요.</p><div className={s.growthFooter}><span>최고 기록 <b>15일</b></span><span>다음 성장까지 <b>5일</b></span></div></section></>}
         {tab === 'tests' && <>
           <BackLink onClick={() => setTab('homework')} />
           <div className={s.heading}><div><p>필요할 때 확인하는</p><h2>시험</h2></div></div><div className={s.segment}><button aria-pressed={exam === 'upcoming'} onClick={() => { setExam('upcoming'); setExamOpen(false) }}>응시할 시험 · 1</button><button aria-pressed={exam === 'results'} onClick={() => { setExam('results'); setExamOpen(false) }}>시험 결과</button></div>

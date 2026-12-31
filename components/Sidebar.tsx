@@ -130,7 +130,7 @@ export default function Sidebar() {
   }, [pathname])
 
   useEffect(() => {
-    if (role !== 'admin' && role !== 'teacher' && role !== 'assistant') return
+    if (role !== 'admin') return
     let cancelled = false
     async function fetchUnread() {
       const { data, error } = await supabase.rpc('staff_notice_comment_counts')

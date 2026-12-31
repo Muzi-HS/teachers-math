@@ -37,7 +37,7 @@ serve(async (req) => {
       const { data } = await supabase.rpc('session_owns_student', { p_token: session_token, p_student_id: student_id })
       authorized = data === true
     } else {
-      const { data } = await supabase.rpc('session_subject', { p_token: session_token }).maybeSingle()
+      const { data } = await supabase.rpc('session_subject', { p_token: session_token }).maybeSingle<{ subject_type: string; subject_id: number }>()
       authorized = !!data && data.subject_type === 'parent' && data.subject_id === parent_id
     }
     if (!authorized) {

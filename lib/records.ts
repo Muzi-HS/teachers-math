@@ -50,3 +50,10 @@ export function homeworkMetricLabel(
   if (record.attendance_status === 'absence') return '결석'
   return record[metric] < 0 ? ungradedHomeworkLabel(record.hw_rate) : null
 }
+
+export function hasHomeworkMeasurement(
+  record: Parameters<typeof homeworkMetricLabel>[0],
+  metric: 'hw_rate' | 'hw_cor',
+) {
+  return Number.isFinite(record[metric]) && !homeworkMetricLabel(record, metric)
+}

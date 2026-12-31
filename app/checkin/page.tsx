@@ -90,7 +90,7 @@ function KioskLoginGate({ children }: { children: React.ReactNode }) {
 type Candidate = { studentId: number; studentName: string; school: string | null; parentId: number }
 
 type Screen = { kind: 'input' } | { kind: 'select'; candidates: Candidate[] } | { kind: 'confirm'; c: Candidate }
-  | { kind: 'success'; name: string; late: boolean } | { kind: 'error'; message: string }
+  | { kind: 'success'; name: string; lessonName?: string; late: boolean } | { kind: 'nextLesson'; c: Candidate; nextId: number; nextName: string } | { kind: 'error'; message: string }
 
 export default function CheckinKioskPage() {
   return (
@@ -151,7 +151,7 @@ function CheckinKioskInner() {
     }
   }
 
-  async function confirmCheckin(c: Candidate) {
+  async function confirmCheckin(c: Candidate, classId?: number) {
     setBusy(true)
     try {
       // 이 화면은 관리자 로그인(KioskLoginGate) 뒤에서만 열리므로, 지금 로그인한 관리자의
@@ -165,7 +165,7 @@ function CheckinKioskInner() {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
           },
-          body: JSON.stringify({ student_id: c.studentId, admin_access_token: session?.access_token }),
+          body: JSON.stringify({ student_id: c.studentId, class_id: classId, admin_access_token: session?.access_token }),
         }
       )
       const result = await res.json().catch(() => null)
@@ -173,7 +173,11 @@ function CheckinKioskInner() {
         setScreen({ kind: 'error', message: '등원 처리에 실패했습니다. 선생님께 문의하세요.' })
         return
       }
-      setScreen({ kind: 'success', name: c.studentName, late: !!result.late })
+      if (result.nextId) {
+        setScreen({ kind: 'nextLesson', c, nextId: result.nextId, nextName: result.nextName })
+        return
+      }
+      setScreen({ kind: 'success', name: c.studentName, lessonName: result.lessonName, late: !!result.late })
       setTimeout(reset, 3000)
     } catch {
       setScreen({ kind: 'error', message: '네트워크 오류로 처리하지 못했습니다.' })
@@ -276,10 +280,19 @@ function CheckinKioskInner() {
           </>
         )}
 
+        {screen.kind === 'nextLesson' && (
+          <div>
+            <p style={{ marginBottom: 16 }}>현재 수업은 이미 출석했습니다.</p>
+            <button type="button" disabled={busy} onClick={() => confirmCheckin(screen.c, screen.nextId)}
+              style={{ ...backBtnStyle, background: navy, color: '#fff' }}>{screen.nextName} 수업 출석</button>
+            <button type="button" disabled={busy} onClick={reset} style={backBtnStyle}>완료</button>
+          </div>
+        )}
+
         {screen.kind === 'success' && (
           <div style={{ padding: '30px 0' }}>
             <p style={{ marginBottom: 12, color: gr, display: 'flex', justifyContent: 'center' }}><IconCheck size={40} strokeWidth={2.5} /></p>
-            <p style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginBottom: 8 }}>{screen.name} 학생</p>
+            <p style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginBottom: 8 }}>{screen.name} 학생{screen.lessonName && ` · ${screen.lessonName}`}</p>
             <p style={{ fontSize: 16, color: gr, fontWeight: 700 }}>등원 완료!{screen.late ? ' (지각)' : ''}</p>
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,.4)', marginTop: 18 }}>잠시 후 초기 화면으로 돌아갑니다</p>
           </div>

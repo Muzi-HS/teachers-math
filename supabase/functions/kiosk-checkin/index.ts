@@ -11,7 +11,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-const DOW = ['일', '월', '화', '수', '목', '금', '토']
+
 
 // 등원 체크인을 실제로 수행한다. 두 경로에서 호출된다:
 // - 태블릿 키오스크(/checkin): 관리자가 학생을 특정한 뒤 student_id + admin_access_token으로 호출
@@ -28,7 +28,7 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
   try {
-    const { student_id, session_token, admin_access_token } = await req.json()
+    const { student_id, class_id, session_token, admin_access_token } = await req.json()
     if (!student_id) {
       return new Response(JSON.stringify({ error: 'student_id가 필요합니다.' }), {
         status: 400, headers: { ...CORS, 'Content-Type': 'application/json' },
@@ -68,44 +68,14 @@ serve(async (req) => {
 
     // KST 기준 오늘 날짜/현재 시각 ("HH:MM" 문자열 — 반관리 반 시간 형식과 동일해서 문자열 비교로 지각 판정 가능)
     const kstNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }))
-    const dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date())
-    const nowTimeStr = `${String(kstNow.getHours()).padStart(2, '0')}:${String(kstNow.getMinutes()).padStart(2, '0')}`
-    const todayDow = DOW[kstNow.getDay()]
-
-    // 오늘 요일에 해당하는 수업(여러 개면 시작 시간이 가장 빠른 것)을 찾아 지각/정시 판정
-    const { data: csRows } = await supabase
-      .from('class_students').select('class_id').eq('student_id', student_id)
-    const classIds = (csRows ?? []).map(r => r.class_id)
-    let matchedClassId: number | null = null
-    let late = false
-    if (classIds.length > 0) {
-      const { data: classes } = await supabase
-        .from('classes').select('id, days, time').in('id', classIds)
-      const todaysClasses = (classes ?? [])
-        .filter(c => (c.days ?? '').includes(todayDow) && c.time)
-        .map(c => ({ id: c.id, start: (c.time as string).split('~')[0]?.trim() ?? '' }))
-        .filter(c => c.start)
-        .sort((a, b) => a.start.localeCompare(b.start))
-      if (todaysClasses.length > 0) {
-        matchedClassId = todaysClasses[0].id
-        late = nowTimeStr > todaysClasses[0].start
-      }
-    }
-
-    // NFC 카드는 접촉 한 번으로 즉시 동작해 실수로 여러 번 태그하기 쉽다. student_checkins에
-    // (student_id, date) 유니크 제약이 있어 upsert(ignoreDuplicates)가 원자적으로 중복을 막아준다.
-    // 이번 요청이 실제로 새로 넣은 것인지는 반환된 행 유무로 판단한다(select-후-insert 방식은
-    // 두 태그가 거의 동시에 들어오면 경쟁 상태로 중복이 생길 수 있어 이 방식으로 바꿨다).
-    const { data: inserted } = await supabase
-      .from('student_checkins')
-      .upsert({ student_id, class_id: matchedClassId, date: dateStr, late }, { onConflict: 'student_id,date', ignoreDuplicates: true })
-      .select('late')
-
-    if (!inserted || inserted.length === 0) {
-      const { data: existing } = await supabase
-        .from('student_checkins').select('late').eq('student_id', student_id).eq('date', dateStr).maybeSingle()
+    const { data: checkin, error: checkinError } = await supabase
+      .rpc('register_lesson_checkin', { p_student: student_id, p_requested: class_id ?? null })
+      .single<{ already: boolean; late: boolean; lesson_name: string | null; next_id: number | null; next_name: string | null }>()
+    if (checkinError || !checkin) throw new Error(checkinError?.message ?? '등원 기록을 저장하지 못했습니다.')
+    const { late } = checkin
+    if (checkin.already) {
       return new Response(
-        JSON.stringify({ success: true, studentName: student.name, late: existing?.late ?? late, notified: false, already: true }),
+        JSON.stringify({ success: true, studentName: student.name, late, lessonName: checkin.lesson_name, nextId: checkin.next_id, nextName: checkin.next_name, notified: false, already: true }),
         { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
       )
     }
@@ -156,7 +126,7 @@ serve(async (req) => {
     }).catch(() => {})
 
     return new Response(
-      JSON.stringify({ success: true, studentName: student.name, late, notified }),
+      JSON.stringify({ success: true, studentName: student.name, late, lessonName: checkin.lesson_name, notified }),
       { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
     )
   } catch (e) {

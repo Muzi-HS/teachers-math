@@ -285,3 +285,31 @@ test('notice_comment_authors only exposes commenters actually on that notice', a
   const empty = await db.query('SELECT * FROM notice_comment_authors($1)', [999])
   assert.equal(empty.rows.length, 0, '댓글을 안 남긴 공지에서는 아무도 노출되면 안 된다')
 })
+
+test('20-day switch clears old rewards once and counts distinct homework days after reset', async t => {
+  const db = await setup()
+  t.after(() => db.close())
+  const token = await loginStudent(db,'01033334444','0000')
+  await db.exec(`INSERT INTO student_coupons(student_id,milestone,streak_value,code,used)
+    VALUES(10,25,25,'old-used',true),(10,30,30,'old-new',false);
+    INSERT INTO student_streak_state(student_id,last_seen_streak) VALUES(10,30);
+    INSERT INTO records(id,student_id,date,hw_rate) VALUES(100,10,current_date-2,100)`)
+  const sql = readFileSync(new URL('../supabase/streak_twenty_day_reset.sql',import.meta.url),'utf8')
+  await db.exec(sql)
+  const progress = async () => (await db.query('SELECT client_streak_progress($1) AS p',[token])).rows[0].p
+  assert.equal((await progress()).current,0)
+  assert.equal((await db.query('SELECT count(*)::int n FROM student_coupons')).rows[0].n,0)
+  await db.exec(`INSERT INTO records(id,student_id,date,hw_rate)
+    SELECT i,10,(SELECT cutoff FROM streak_program_reset)+i,100 FROM generate_series(1,25) i;
+    INSERT INTO records(id,student_id,date,hw_rate) SELECT 90,10,cutoff+20,80 FROM streak_program_reset;`)
+  assert.equal((await progress()).current,5)
+  await db.exec('DELETE FROM records WHERE id=90')
+  assert.equal((await progress()).current,20)
+  const status = (await db.query('SELECT client_streak_status($1) s',[token])).rows[0].s
+  assert.equal(status.milestone,20)
+  assert.equal(status.nextMilestone,null)
+  const claim = (await db.query('SELECT client_claim_streak_coupon($1) c',[token])).rows[0].c
+  assert.equal(claim.milestone,20)
+  await db.exec(sql)
+  assert.equal((await db.query('SELECT count(*)::int n FROM student_coupons')).rows[0].n,1)
+})

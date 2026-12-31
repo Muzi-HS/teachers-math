@@ -227,6 +227,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('parent_auto_login')
     sessionStorage.removeItem('student_session')
     localStorage.removeItem('student_auto_login')
+    const staffToken = localStorage.getItem('staff_feedback_device')
+    if (teacher && staffToken) {
+      const { error } = await supabase.rpc('unregister_staff_feedback_device', { p_token: staffToken })
+      if (!error) localStorage.removeItem('staff_feedback_device')
+    }
     await supabase.auth.signOut()
     setLoading(false)
     router.replace('/')

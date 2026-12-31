@@ -74,6 +74,7 @@ export default function ClassesPage() {
   const [selStus, setSelStus] = useState<Set<number>>(new Set())
   const [ageFilter, setAgeFilter] = useState('')
   // mBulkRec (반 수업기록 일괄) — 실제 폼/저장 로직은 ClassBulkRecordModal 컴포넌트가 담당
+  const [attendanceStudent, setAttendanceStudent] = useState<number | null>(null)
   const [bulkModal, setBulkModal] = useState(false)
   const [prepModal, setPrepModal] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -131,10 +132,15 @@ export default function ClassesPage() {
     if (!id) return
     const cls = classes.find(c => c.id === Number(id))
     if (cls) {
-      openDetailHandled.current = true
       const timer = window.setTimeout(() => {
+        openDetailHandled.current = true
         setDetailCls(cls)
         setView('detail')
+        const studentId = Number(searchParams.get('attendance'))
+        if (Number.isSafeInteger(studentId) && studentId > 0) {
+          setAttendanceStudent(studentId)
+          setBulkModal(true)
+        }
         if (searchParams.get('prep') === '1') setPrepModal(true)
       }, 0)
       return () => window.clearTimeout(timer)
@@ -410,7 +416,7 @@ export default function ClassesPage() {
       {/* ════ 반 목록 ════ */}
       {view === 'list' && <>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: mobileMode ? 12 : 16 }}>
-          <div><h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>반 관리</h1>{!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>반을 클릭하면 학생 목록을 확인합니다</p>}</div>
+          <div><h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>반 관리</h1></div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: mobileMode ? 14 : 18, flexWrap: mobileMode ? 'wrap' : 'nowrap' }}>
           <div style={{ display: 'flex', gap: 4 }}>
@@ -743,7 +749,6 @@ export default function ClassesPage() {
         <button className="bout" onClick={() => setStaffModal(false)}>취소</button>
         <button className="bgold" disabled={staffSaving} onClick={saveStaffAssignments}>{staffSaving ? '저장 중...' : '저장'}</button>
       </>}>
-        <p style={{ fontSize: 12, color: tx2, margin: '0 0 12px' }}>선생님과 조교를 여러 명 선택할 수 있습니다. 관리자는 선생님으로, 선생님은 조교로 배정할 수 있습니다. 한 사람은 반마다 하나의 담당 역할을 선택합니다. 관리자는 배정과 관계없이 모든 반을 볼 수 있습니다.</p>
         {staffCandidates.length === 0 && <p style={{ fontSize: 13, color: tx3 }}>배정 가능한 승인된 선생님·조교가 없습니다.</p>}
         <div style={{ display: 'grid', gap: 16, maxHeight: 320, overflowY: 'auto' }}>
           {(['teacher', 'assistant'] as const).map(staffRole => {
@@ -773,7 +778,8 @@ export default function ClassesPage() {
           className={detailCls.name}
           students={detailStus}
           tests={tests}
-          onClose={() => setBulkModal(false)}
+          initialAttendanceStudent={attendanceStudent}
+          onClose={() => { setBulkModal(false); setAttendanceStudent(null) }}
           onSaved={fetchAll}
         />
       )}
@@ -899,7 +905,6 @@ export default function ClassesPage() {
             <button className="bgold" onClick={addStuToCls} disabled={selStus.size === 0} style={{ opacity: selStus.size === 0 ? 0.5 : 1 }}>추가{selStus.size > 0 ? ` (${selStus.size}명)` : ''}</button>
           </>}
         >
-          <p style={{ fontSize: 13, color: tx2, marginBottom: 12 }}>학생 관리에 등록된 학생만 추가 가능합니다.</p>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             <div className="sbox" style={{ flex: 1 }}>
               <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={tx3}><circle cx="11" cy="11" r="8" strokeWidth={2} /><path strokeWidth={2} d="M21 21l-4.35-4.35" /></svg>
@@ -939,16 +944,16 @@ const Modal = React.memo(function Modal({ onClose, title, children, footer, wide
       onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
     >
-      <div
+      <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="반 관리"
         onClick={e => e.stopPropagation()}
         style={{ background: '#fff', borderRadius: 12, width: wide ? 820 : 560, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}
       >
-        <div style={{ padding: '14px 22px', minHeight: 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid var(--ui-border)` }}>
+        <div className="staff-dialog-head" style={{ padding: '14px 22px', minHeight: 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid var(--ui-border)` }}>
           <span style={{ fontSize: 16, lineHeight: 1.4, fontWeight: 700, color: 'var(--ui-text)' }}>{title}</span>
-          <button type="button" onClick={onClose} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: 'var(--ui-bg)', cursor: 'pointer', fontSize: 20, color: 'var(--ui-text-2)' }}>×</button>
+          <button className="staff-close" type="button" onClick={onClose} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: 'var(--ui-bg)', cursor: 'pointer', fontSize: 20, color: 'var(--ui-text-2)' }}>×</button>
         </div>
         <div style={{ padding: '14px 22px' }}>{children}</div>
-        <div style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid var(--ui-border)`, paddingTop: 12 }}>{footer}</div>
+        <div className="staff-dialog-foot" style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid var(--ui-border)`, paddingTop: 12 }}>{footer}</div>
       </div>
     </div>
   )

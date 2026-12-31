@@ -14,7 +14,6 @@ export function StudentContactDetails({ studentNumber, parentNumber, onSaveStude
         {item.onSave && <button type="button" className={styles.save} aria-label={`${item.label} 연락처 저장`} onClick={item.onSave}>연락처 저장</button>}
       </div>)}
     </div>
-    {(onSaveStudent || onSaveParent) && <p className={styles.help}>저장한 .vcf 파일을 열어 휴대폰 연락처에 추가하세요.</p>}
   </section>
 }
 

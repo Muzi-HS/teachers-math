@@ -193,9 +193,9 @@ export default function TestEditorModal({ test, students, onClose, onSaved }: {
       @media(max-width:560px){.exam-editor-overlay{padding:0}.exam-editor{border-radius:0;max-height:100dvh}.exam-editor fieldset{padding:16px}.exam-editor .exam-grid{grid-template-columns:1fr}.exam-editor .exam-question{grid-template-columns:1fr}.exam-editor .exam-qmeta{flex-direction:row;align-items:center;justify-content:space-between}.exam-editor .exam-class-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}}
     `}</style>
     <section className="exam-editor" role="dialog" aria-modal="true" aria-label={test ? '테스트 편집' : '테스트 추가'}>
-      <header>
+      <header className="staff-dialog-head">
         <strong>{test ? '테스트 편집' : '테스트 추가'}</strong>
-        <button className="exam-close" onClick={onClose} disabled={saving} aria-label="닫기">×</button>
+        <button className="exam-close staff-close" onClick={onClose} disabled={saving} aria-label="닫기">×</button>
       </header>
       {error && <p role="alert" className="exam-error">{error}</p>}
       {locked && <p className="exam-locked">응시가 시작됐거나 회차가 추가된 시험은 내용을 변경할 수 없습니다. 문항을 바꾸려면 새 시험을 만들어 주세요. 새 응시 회차는 시험 상세 화면에서 추가할 수 있습니다.</p>}
@@ -266,7 +266,6 @@ export default function TestEditorModal({ test, students, onClose, onSaved }: {
                 <h3>응시 대상</h3>
                 <span className="exam-count-badge">{selected.length}명 선택</span>
               </div>
-              <p className="exam-help">반을 누르면 소속 학생이 한 번에 추가·제외됩니다. 개별 학생은 아래 목록에서 추가·제외할 수 있습니다.</p>
 
               <div className="exam-class-grid">{classes.map(c => {
                 const ids = members.filter(m => m.class_id === c.id).map(m => m.student_id)
@@ -306,7 +305,7 @@ export default function TestEditorModal({ test, students, onClose, onSaved }: {
           </>}
         </>}
       </fieldset>
-      <footer>
+      <footer className="staff-dialog-foot">
         <button className="exam-cancel" onClick={onClose} disabled={saving}>취소</button>
         <button className="exam-save" onClick={save} disabled={saving || loading || locked || loadError}>{saving ? '저장 중...' : '저장'}</button>
       </footer>

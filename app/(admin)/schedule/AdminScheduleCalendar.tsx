@@ -156,7 +156,7 @@ export default function AdminScheduleCalendar() {
       .internal-dialog label{display:block;font-size:12px;font-weight:500;color:var(--ui-text-2)}.internal-dialog input:not([type=checkbox]),.internal-dialog select,.internal-dialog textarea{display:block;width:100%;box-sizing:border-box;padding:9px 11px;margin-top:5px;border:1.5px solid var(--ui-border);border-radius:8px;background:#fff;color:var(--ui-text);font:inherit;font-size:13px}
       .internal-full{grid-column:1/-1}.internal-actions{display:flex;gap:8px;justify-content:flex-end;padding:0 22px 18px}
     `}</style>
-    <div className="internal-toolbar"><div><h1>관리자 내부 일정</h1>{!mobileMode && <p style={{ color: 'var(--ui-text-2)', fontSize: 13, marginTop: 4 }}>날짜를 선택하면 관리자 내부 일정을 확인할 수 있습니다</p>}</div><button className="bgold" onClick={() => open(selected ?? today)}><svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 5v14M5 12h14" /></svg>일정 추가</button></div>
+    <div className="internal-toolbar"><div><h1>관리자 내부 일정</h1></div><button className="bgold" onClick={() => open(selected ?? today)}><svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 5v14M5 12h14" /></svg>일정 추가</button></div>
     {notice && <p role="status">{notice}</p>}
     {error && <div role="alert" style={{ background: 'var(--ui-danger-bg)', color: 'var(--ui-danger)', padding: 14, borderRadius: 10, marginBottom: 14 }}>일정을 불러오지 못했습니다. <button className="bout" onClick={() => void load()}>다시 불러오기</button></div>}
     <p style={{ fontSize: 12, color: 'var(--ui-text-2)', marginBottom: 10 }}>공휴일은 학원 휴강 여부와 별개입니다.{fallback && (holidays ? ' 현재 저장된 공휴일 자료를 표시합니다.' : ' 공휴일 정보를 불러오지 못했습니다.')}</p>
@@ -198,7 +198,7 @@ export default function AdminScheduleCalendar() {
     </article>
     {draft && <dialog ref={dialogRef} className="internal-dialog" aria-labelledby="internal-dialog-title" onCancel={e => { e.preventDefault(); close() }}>
       <form onSubmit={e => { e.preventDefault(); void save() }}>
-        <div style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 id="internal-dialog-title" style={{ fontSize: 16, fontWeight: 700 }}>{editId === null ? '일정 등록' : '일정 수정'}</h2><button type="button" aria-label="닫기" disabled={saving} onClick={close} style={{ border: 0, background: 'none', color: 'var(--ui-text-3)', fontSize: 20, cursor: 'pointer' }}>×</button></div>
+        <div className="staff-dialog-head" style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 id="internal-dialog-title" style={{ fontSize: 16, fontWeight: 700 }}>{editId === null ? '일정 등록' : '일정 수정'}</h2><button className="staff-close" type="button" aria-label="닫기" disabled={saving} onClick={close} style={{ border: 0, background: 'none', color: 'var(--ui-text-3)', fontSize: 20, cursor: 'pointer' }}>×</button></div>
         <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="internal-fields">
           <label className="internal-full">일정 제목 *<input autoFocus required maxLength={120} placeholder="예: 주간 운영 회의" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></label>
@@ -212,7 +212,7 @@ export default function AdminScheduleCalendar() {
           <label className="internal-full"><input type="checkbox" checked={draft.completed} onChange={e => setDraft({ ...draft, completed: e.target.checked })} /> 완료한 일정</label>
         </div></fieldset>
         {formError && <p role="alert" style={{ color: 'var(--ui-danger)', padding: '0 22px 14px', fontSize: 12 }}>{formError}</p>}
-        <div className="internal-actions">
+        <div className="internal-actions staff-dialog-foot">
           <button type="button" className="bout" disabled={saving} onClick={close}>취소</button>
           <button className="bgold" disabled={saving}>{saving ? '저장 중...' : '저장'}</button></div>
       </form>

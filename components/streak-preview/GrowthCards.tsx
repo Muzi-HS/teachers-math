@@ -8,7 +8,7 @@ import s from './StreakPreviewV2.module.css'
 export function GrowthCard({ kind, current, best }: { kind: 'flame' | 'tree'; current: number; best: number }) {
   const stage = COUPON_MILESTONES.filter(day => day <= current).length - 1
   const next = COUPON_MILESTONES.find(day => day > current)
-  const progress = Math.max(0, Math.min(100, (current - 5) / 25 * 100))
+  const progress = Math.max(0, Math.min(100, (current - 5) / 15 * 100))
   return (
     <section className={s.card} aria-label={kind === 'flame' ? '쿠폰 받기 도전' : '연속 숙제 이행'}>
       <div className={`${s.cardHeading} ${s.growthHeading}`}>
@@ -19,9 +19,9 @@ export function GrowthCard({ kind, current, best }: { kind: 'flame' | 'tree'; cu
         </div>
         <span className={s.pill}>숙제 이행률 100%</span>
       </div>
-      <div className={s.scroll} role="region" aria-label="5일부터 30일까지 성장 단계">
+      <div className={s.scroll} role="region" aria-label="5일부터 20일까지 성장 단계">
         <div className={s.track}>
-          <div className={s.line} role="progressbar" aria-label="성장 단계 진행" aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(30, current)} aria-valuetext={`${current}일 연속, ${next ? `다음 목표 ${next}일` : '30일 단계 달성'}`}>
+          <div className={s.line} role="progressbar" aria-label="성장 단계 진행" aria-valuemin={0} aria-valuemax={20} aria-valuenow={Math.min(20, current)} aria-valuetext={`${current}일 연속, ${next ? `다음 목표 ${next}일` : '20일 단계 달성'}`}>
             <span key={current} style={{ width: `${progress}%` }} />
           </div>
           <ol className={s.steps}>
@@ -44,7 +44,7 @@ export function GrowthCard({ kind, current, best }: { kind: 'flame' | 'tree'; cu
       <dl className={s.metrics}>
         <div><dt>현재 기록</dt><dd>{current}일</dd></div>
         <div><dt>최고 기록</dt><dd>{best}일</dd></div>
-        <div><dt>{kind === 'tree' ? '다음 성장까지' : '다음 목표까지'}</dt><dd>{next ? <>{next - current}일 <small>남았어요</small></> : '30일 달성'}</dd></div>
+        <div><dt>{kind === 'tree' ? '다음 성장까지' : '다음 목표까지'}</dt><dd>{next ? <>{next - current}일 <small>남았어요</small></> : '20일 달성'}</dd></div>
       </dl>
       {current < 5 && <p className={s.footnote}>첫 목표까지 {5 - current}일, 차근차근 시작해보세요.</p>}
     </section>

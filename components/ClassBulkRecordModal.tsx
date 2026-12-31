@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { attendanceOptions, type AttendanceStatus } from '@/lib/record-attendance'
-import { kstDateStr } from '@/lib/kst'
+import { kstDateStr, kstTimeOf } from '@/lib/kst'
 import { IconChat, IconBook, IconCheck, IconClipboard, IconPencil, IconX } from '@/components/icons'
 import AutoGrowTextarea from '@/components/AutoGrowTextarea'
 import { useMobileMode } from '@/context/MobileModeContext'
@@ -18,14 +18,18 @@ type RecForm = {
   student_id: number; content: string; homework: string
   hw_rate: number | ''; hw_cor: number | ''; attitude: number
   hw_rate_na: boolean; hw_not_submitted: boolean; hw_cor_na: boolean
-  attendance_status: AttendanceStatus; late: boolean; has_test: boolean; testItems: TestItem[]; feedback: string
+  attendance_status: AttendanceStatus | 'pending'; late: boolean; has_test: boolean; testItems: TestItem[]; feedback: string
 }
 
 const BLANK_REC = (sid: number): RecForm => ({
   student_id: sid, content: '', homework: '', hw_rate: '', hw_cor: '', attitude: 10,
   hw_rate_na: false, hw_not_submitted: false, hw_cor_na: false,
-  attendance_status: 'on_time', late: false, has_test: false, testItems: [], feedback: ''
+  attendance_status: 'pending', late: false, has_test: false, testItems: [], feedback: ''
 })
+
+function reportFields(form: RecForm) {
+  return JSON.stringify({ ...form, attendance_status: null, late: false })
+}
 
 const navy = 'var(--ui-primary)', navyM = 'var(--ui-surface-2)'
 const gold = 'var(--ui-primary)'
@@ -36,12 +40,13 @@ const re = 'var(--ui-danger)', gr = 'var(--ui-success)', gbg = 'var(--ui-success
 // 반 소속 학생 전체를 대상으로 특정 날짜의 수업기록을 일괄 작성/수정하는 공용 팝업.
 // '반관리 > 수업기록 작성'과 '수업기록 > 일괄수정'이 동일한 인터페이스를 쓰도록 공유된다.
 export default function ClassBulkRecordModal({
-  classId, className, students, tests, initialDate, title, onClose, onSaved,
+  classId, className, students, tests, initialDate, initialAttendanceStudent, title, onClose, onSaved,
 }: {
   classId: number | null
   className: string
   students: Student[]
   tests: Test[]
+  initialAttendanceStudent?: number | null
   initialDate?: string
   title?: string
   onClose: () => void
@@ -67,6 +72,63 @@ export default function ClassBulkRecordModal({
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [notif, setNotif] = useState<{ msg: string; ok: boolean } | null>(null)
+  const [attendanceOnly, setAttendanceOnly] = useState(initialAttendanceStudent != null)
+  type RollSnapshot = {
+    date: string; classId: number
+    automatic: Partial<Record<number, AttendanceStatus | 'pending'>>
+    tagTimes: Record<number, string>; error: string
+  }
+  const [snapshot, setSnapshot] = useState<RollSnapshot | null>(null)
+  const roll = snapshot?.date === bulkDate && snapshot.classId === classId ? snapshot : null
+  const automatic = roll?.automatic ?? {}
+  const tagTimes = roll?.tagTimes ?? {}
+  const rollError = roll?.error ?? ''
+  const [parentNotices, setParentNotices] = useState<Record<number, string>>({})
+  const [loadedDate, setLoadedDate] = useState('')
+  const focusedStudent = useRef(false)
+  useEffect(() => {
+    if (!initialAttendanceStudent || !loadedDate || loading || focusedStudent.current) return
+    const row = document.getElementById(`roll-student-${initialAttendanceStudent}`)
+    if (row) {
+      row.focus()
+      row.scrollIntoView({ block: 'nearest' })
+      focusedStudent.current = true
+    }
+  }, [initialAttendanceStudent, loadedDate, loading])
+  const loadVersion = useRef(0)
+  const initialReports = useRef<Record<number, RecForm>>({})
+  const initialStatuses = useRef<Record<number, RecForm['attendance_status']>>({})
+
+  useEffect(() => {
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      if (classId === null || !bulkDate) return
+      const [roll, tags] = await Promise.all([
+        supabase.rpc('lesson_roll', { p_class: classId, p_day: bulkDate }),
+        supabase.from('student_checkins').select('student_id,checked_in_at').eq('class_id', classId).eq('date', bulkDate),
+      ])
+      if (!active) return
+      const error = roll.error ?? tags.error
+      const field = roll.error ? '자동 출결' : '태깅 시각'
+      const reason = error?.code === '42501' ? '조회 권한을 확인해 주세요.'
+        : error?.code === 'PGRST202' ? '출결 조회 함수를 찾을 수 없습니다.'
+        : '잠시 후 다시 조회합니다.'
+      setSnapshot(previous => {
+        const last = previous?.date === bulkDate && previous.classId === classId ? previous : null
+        return {
+          date: bulkDate, classId,
+          automatic: roll.error ? last?.automatic ?? {} : Object.fromEntries((roll.data ?? []).map((r: { student_id: number; status: AttendanceStatus | 'pending' }) => [r.student_id, r.status])),
+          tagTimes: tags.error ? last?.tagTimes ?? {} : Object.fromEntries((tags.data ?? []).filter(r => r.checked_in_at).map(r => [r.student_id, r.checked_in_at])),
+          error: error ? `${field} 정보를 불러오지 못했습니다. ${reason}${error.code ? ` (${error.code})` : ''}` : '',
+        }
+      })
+      timer = setTimeout(refresh, 15000)
+    }
+    void refresh()
+    return () => { active = false; clearTimeout(timer) }
+  }, [bulkDate, classId])
+
   const scoreLookup = useRef(0)
   const protection = useDraftProtection(draftKey,
     { bulkDate, bulkChks, bulkForms, bulkShowTest }, !loading && !!teacher?.userId, saving)
@@ -91,6 +153,7 @@ export default function ClassBulkRecordModal({
 
 
   async function loadForDate(date: string) {
+    const version = ++loadVersion.current
     setLoading(true)
     const chks: Record<number, boolean> = {}
     const forms: Record<number, RecForm> = {}
@@ -99,26 +162,8 @@ export default function ClassBulkRecordModal({
     const released: Record<number, boolean> = {}
     students.forEach(s => { chks[s.id] = true; forms[s.id] = BLANK_REC(s.id); showT[s.id] = false })
 
-    // 태블릿 키오스크(/checkin) 등원 체크인 기록으로 지각/정시를 자동 반영 — 아직 저장된
-    // 기록이 없는 학생만 적용하고, 이미 저장된 기록이 있으면 그 값이 그대로 우선한다.
-    const { data: checkins } = await supabase
-      .from('student_checkins').select('student_id, late')
+    const { data: notices } = await supabase.from('attendance_notices').select('student_id,type')
       .eq('date', date).in('student_id', students.map(s => s.id))
-    for (const c of (checkins ?? [])) {
-      if (forms[c.student_id]) forms[c.student_id] = { ...forms[c.student_id], late: c.late, attendance_status: c.late ? 'late' : 'on_time' }
-    }
-
-    // 학부모 신청은 새 기록의 기본 근태로 반영합니다. 저장된 기록은 아래에서 우선합니다.
-    const { data: notices, error: noticeError } = await supabase
-      .from('attendance_notices').select('student_id,type')
-      .eq('date', date).in('student_id', students.map(s => s.id))
-    if (noticeError) toast('학부모 신청을 불러오지 못했습니다. 근태를 확인하세요.', false)
-    for (const n of notices ?? []) {
-      if (forms[n.student_id] && (n.type === 'absence' || n.type === 'late')) {
-        const status = forms[n.student_id].attendance_status === 'absence' ? 'absence' : n.type
-        forms[n.student_id] = { ...forms[n.student_id], attendance_status: status, late: status === 'late' }
-      }
-    }
 
     // 반관리 '수업 준비'에서 미리 입력해둔 오늘의 진도를 자동 반영 — 아직 저장된
     // 기록이 없는 학생만 적용하고, 이미 저장된 기록이 있으면 그 값이 그대로 우선한다.
@@ -131,7 +176,14 @@ export default function ClassBulkRecordModal({
 
     let recordQuery = supabase.from('records').select('*').in('student_id', students.map(s => s.id)).eq('date', date).eq('is_draft', false)
     recordQuery = classId === null ? recordQuery.is('class_id', null) : recordQuery.eq('class_id', classId)
-    const { data: recs } = await recordQuery
+    const { data: recs, error: recordError } = await recordQuery
+    if (version !== loadVersion.current) return
+    if (recordError) {
+      setLoadedDate('')
+      setLoading(false)
+      toast('기존 수업기록을 불러올 수 없습니다. 창을 다시 열어 주세요.', false)
+      return
+    }
     if (recs && recs.length > 0) {
       const recIdList = recs.map(r => r.id)
       const { data: items } = await supabase.from('record_test_items').select('record_id, test_id, t_total, t_cor, t_score').in('record_id', recIdList)
@@ -160,6 +212,11 @@ export default function ClassBulkRecordModal({
         showT[r.student_id] = r.has_test
       }
     }
+    if (version !== loadVersion.current) return
+    setParentNotices(Object.fromEntries((notices ?? []).map(n => [n.student_id, n.type === 'absence' ? '결석 신청' : '지각 신청'])))
+    initialReports.current = forms
+    initialStatuses.current = Object.fromEntries(Object.entries(forms).map(([id, form]) => [id, form.attendance_status]))
+    setLoadedDate(date)
     setBulkChks(chks); setBulkForms(forms); setBulkShowTest(showT); setBulkRecIds(recIds); setBulkReleased(released)
     setLoading(false)
   }
@@ -230,10 +287,54 @@ export default function ClassBulkRecordModal({
     toast(`개별 ${label}에 일괄 반영되었습니다`)
   }
 
+  function effectiveStatus(sid: number) {
+    const saved = bulkForms[sid]?.attendance_status
+    return saved && saved !== 'pending' ? saved : automatic[sid] ?? 'pending'
+  }
+
+  async function writeAttendance(studentIds: number[]) {
+    const entries = studentIds.flatMap(sid => {
+      const status = effectiveStatus(sid)
+      if (status === 'pending' || initialStatuses.current[sid] === status) return []
+      return [{ student_id: sid, status, manual: bulkForms[sid]?.attendance_status !== 'pending' }]
+    })
+    if (!entries.length) return []
+    const { data, error } = await supabase.rpc('save_lesson_attendance', {
+      p_class: classId, p_day: bulkDate, p_entries: entries,
+    })
+    if (error) { toast('출결 저장 실패: ' + error.message, false); return null }
+    for (const row of data ?? []) {
+      if (row.record_id) setBulkRecIds(ids => ({ ...ids, [row.student_id]: row.record_id }))
+      initialStatuses.current[row.student_id] = row.status
+      setBF(row.student_id, 'attendance_status', row.status)
+    }
+    return (data ?? []) as { student_id: number; status: AttendanceStatus }[]
+  }
+
+  async function saveAttendance() {
+    setSaving(true)
+    const rows = await writeAttendance(bulkCheckedSids)
+    setSaving(false)
+    if (!rows) return
+    const savedForms = { ...bulkForms }
+    for (const row of rows) savedForms[row.student_id] = { ...savedForms[row.student_id], attendance_status: row.status }
+    const allSaved = Object.entries(savedForms).every(([id, form]) => {
+      const base = initialReports.current[Number(id)]
+      return base && reportFields(form) === reportFields(base) && form.attendance_status === initialStatuses.current[Number(id)]
+    })
+    if (allSaved) protection.markSaved({ bulkDate, bulkChks, bulkForms: savedForms, bulkShowTest })
+    toast(rows.length ? rows.length + '명 출결을 저장했습니다.' : '새로 저장할 출결이 없습니다.')
+  }
+
   async function saveBulkRec() {
     setSaving(true)
     let cnt = 0, errCnt = 0
-    const checkedSids = Object.entries(bulkChks).filter(([, v]) => v).map(([k]) => Number(k))
+    const checkedSids = bulkCheckedSids.filter(sid => {
+      const form = bulkForms[sid]
+      if (!form) return false
+      const base = bulkRecIds[sid] ? initialReports.current[sid] : BLANK_REC(sid)
+      return !base || reportFields(form) !== reportFields(base)
+    })
     const selectedTestIds = [...new Set(checkedSids.flatMap(sid => bulkForms[sid]?.has_test ? bulkForms[sid].testItems.map(t => t.testId).filter((id): id is number => id !== null) : []))]
     const autoTestIds = new Set<number>()
     const savedScores = new Map<string, { correct: number; score: number }>()
@@ -250,24 +351,19 @@ export default function ClassBulkRecordModal({
         setSaving(false); return toast('아직 채점되지 않은 자동채점 시험이 있습니다. 학생 제출 후 저장해 주세요.', false)
       }
     }
+    const rollRows = await writeAttendance(bulkCheckedSids.filter(sid => !checkedSids.includes(sid)))
+    if (rollRows === null) { setSaving(false); return }
+    cnt += rollRows.length
     for (const sid of checkedSids) {
-      const f = bulkForms[sid]
+      const f = { ...bulkForms[sid], attendance_status: effectiveStatus(sid) }
       const existingId = bulkRecIds[sid] ?? null
-      const blank = !f || (
-        !f.content && !f.homework && !f.feedback &&
-        f.attitude === 10 && f.hw_rate === '' && f.hw_cor === '' &&
-        (!f.attendance_status || f.attendance_status === 'on_time') && !f.late && !f.has_test && !f.hw_rate_na && !f.hw_not_submitted && !f.hw_cor_na &&
-        (!f.testItems || f.testItems.length === 0)
-      )
-      if (blank && !existingId) continue
-
       const row = {
         student_id: sid, date: bulkDate, class_id: classId,
         content: f.content, homework: f.homework,
         hw_rate: f.attendance_status === 'absence' || f.hw_rate_na ? -1 : f.hw_not_submitted ? -2 : (f.hw_rate === '' ? 0 : f.hw_rate),
         hw_cor: f.attendance_status === 'absence' || f.hw_rate_na || f.hw_not_submitted || f.hw_cor_na ? -1 : (f.hw_cor === '' ? 0 : f.hw_cor),
         attitude: f.attitude,
-        attendance_status: f.attendance_status ?? (f.late ? 'late' : 'on_time'), late: f.attendance_status ? f.attendance_status === 'late' : f.late, has_test: f.has_test, feedback: f.feedback, is_draft: false,
+        attendance_status: f.attendance_status, late: f.attendance_status === 'late', has_test: f.has_test, feedback: f.feedback, is_draft: false,
       }
 
       let recId: number
@@ -331,7 +427,20 @@ export default function ClassBulkRecordModal({
   // 학생 1명(개별 수정)일 때는 여러 명을 나란히 보여주기 위한 폭이 필요 없으므로 좁게 고정
   const isSingleStudent = students.length <= 1
 
+  function attendanceControls(sid: number) {
+    const taggedAt = tagTimes[sid]
+    return <div className="bcr-attendance"><div className="staff-mode" role="group" aria-label={`${students.find(s => s.id === sid)?.name} 출결`}>
+      {attendanceOptions.map(option => <button type="button" key={option.value}
+        aria-pressed={effectiveStatus(sid) === option.value} disabled={loading || saving}
+        onClick={() => setBF(sid, 'attendance_status', option.value)}>{option.label}</button>)}
+    </div>
+      {taggedAt && <time dateTime={taggedAt} className="bcr-tag-time">태깅 {kstTimeOf(taggedAt)}</time>}
+    </div>
+  }
+
   const css = `
+    .bcr-attendance{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;}
+    .bcr-tag-time{color:var(--ui-text-2);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}
     .bcr-fi{width:100%;padding:9px 11px;border:1.5px solid ${bd};border-radius:8px;font-size:13px;font-family:inherit;color:${tx};outline:none;background:#fff;transition:border-color .2s;box-sizing:border-box;}
     .bcr-fi:focus{border-color:${navy};}
     .bcr-fi-sm{padding:7px 9px!important;font-size:12px!important;}
@@ -388,14 +497,15 @@ export default function ClassBulkRecordModal({
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', zIndex: 1000, display: 'flex', alignItems: mobileMode ? 'flex-end' : 'center', justifyContent: 'center', padding: mobileMode ? 0 : 16 }}>
       <style>{css}</style>
-      <div className="bcr-modal" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, width: mobileMode ? '100%' : (isSingleStudent ? 560 : undefined), maxWidth: '100%', maxHeight: mobileMode ? '92vh' : '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
-        <div style={{ padding: mobileMode ? '12px 16px' : '14px 22px', minHeight: mobileMode ? 56 : 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid ${bd}` }}>
+      <div role="dialog" aria-modal="true" aria-label={title ?? `${className} 수업기록 작성`} className="bcr-modal staff-dialog" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, width: mobileMode ? '100%' : (isSingleStudent ? 560 : undefined), maxWidth: '100%', maxHeight: mobileMode ? '92vh' : '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
+        <div className="staff-dialog-head" style={{ padding: mobileMode ? '12px 16px' : '14px 22px', minHeight: mobileMode ? 56 : 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid ${bd}` }}>
           <span style={{ fontSize: 16, lineHeight: 1.4, fontWeight: 700, color: tx }}>{title ?? `${className} 수업기록 작성`}</span>
-          <button type="button" onClick={close} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 20, color: tx2 }}>×</button>
+          <button type="button" className="staff-close" onClick={close} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 20, color: tx2 }}>×</button>
         </div>
 
-        <div style={{ padding: mobileMode ? '12px 16px' : '14px 22px' }}>
+        <fieldset disabled={saving} style={{ margin: 0, border: 0, minWidth: 0, padding: mobileMode ? '12px 16px' : '14px 22px' }}>
           <DraftNotice available={!!protection.recoverable} status={protection.status} onRestore={restoreDraft} onDiscard={protection.discardRecovery} />
+          {rollError && <p role="status" style={{ color: re, fontSize: 12, marginBottom: 12 }}>{rollError}</p>}
           {notif && (
             <div style={{ background: notif.ok ? gbg : 'var(--ui-danger-bg)', border: `1px solid ${notif.ok ? gr : re}`, borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: notif.ok ? gr : re }}>
               {notif.msg}
@@ -406,7 +516,7 @@ export default function ClassBulkRecordModal({
           <div className="bcr-fr" style={{ marginBottom: 8, ...(mobileMode ? { display: 'flex', flexDirection: 'column', gap: 12 } : {}) }}>
             <div className="bcr-fg">
               <label className="bcr-lb">날짜</label>
-              <input type="date" className="bcr-fi" value={bulkDate} onChange={e => setBulkDate(e.target.value)}
+              <input type="date" className="bcr-fi" disabled={saving} value={bulkDate} onChange={e => setBulkDate(e.target.value)}
                 style={{ maxWidth: '100%', display: 'block', WebkitAppearance: 'none', appearance: 'none' }} />
             </div>
             <div className="bcr-fg">
@@ -422,6 +532,19 @@ export default function ClassBulkRecordModal({
             </div>
           </div>
 
+          <div className="section-tabs" style={{marginBottom:12}} role="group" aria-label="작성 항목">
+            <button type="button" aria-pressed={!attendanceOnly} onClick={() => setAttendanceOnly(false)}>수업기록</button>
+            <button type="button" aria-pressed={attendanceOnly} onClick={() => setAttendanceOnly(true)}>출결 체크</button>
+          </div>
+          {attendanceOnly ? <div className="staff-roll">
+            {loading ? <p role="status">출결을 불러오는 중…</p> : !bulkCheckedSids.length && <p>학생을 선택해 주세요.</p>}
+            {!loading && bulkCheckedSids.map(sid => <div key={sid} id={`roll-student-${sid}`} tabIndex={-1}>
+              <strong>{students.find(student => student.id === sid)?.name}</strong>
+              {effectiveStatus(sid) === 'pending' && <small>미선택</small>}
+              {parentNotices[sid] && <small>{parentNotices[sid]}</small>}
+              {attendanceControls(sid)}
+            </div>)}
+          </div> : <>
           {/* 일괄 작성 — 수업 내용/숙제/피드백을 선택된 학생 전원에게 한 번에 반영 */}
           <div style={{ background: bg, borderRadius: 8, padding: 12, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="bcr-bulk-heading">
@@ -467,7 +590,7 @@ export default function ClassBulkRecordModal({
             const s = students.find(x => x.id === sid)
             if (!s) return null
             const f = bulkForms[sid] || BLANK_REC(sid)
-            const absent = f.attendance_status === 'absence'
+            const absent = effectiveStatus(sid) === 'absence'
             const homeworkStatus = absent ? '결석' : f.hw_rate_na ? '숙제 없음' : f.hw_not_submitted ? '숙제 미제출' : null
             const showT = bulkShowTest[sid] || false
             return (
@@ -555,10 +678,8 @@ export default function ClassBulkRecordModal({
                     </div>
                   </div>
                   <div className="bcr-fg">
-                    <label className="bcr-lb">근태</label>
-                    <div className="bcr-rg" style={{ flexWrap: 'wrap' }}>
-                      {attendanceOptions.map(option => <label key={option.value}><input type="radio" name={`bLt${sid}`} checked={(f.attendance_status ?? (f.late ? 'late' : 'on_time')) === option.value} onChange={() => { setBF(sid, 'attendance_status', option.value); setBF(sid, 'late', option.value === 'late') }} />{option.label}</label>)}
-                    </div>
+                    <label className="bcr-lb">출결 {parentNotices[sid] && <small>· {parentNotices[sid]}</small>}</label>
+                    {attendanceControls(sid)}
                   </div>
                 </div>
                 <div className="bcr-fg" style={{ marginBottom: 10 }}>
@@ -598,11 +719,12 @@ export default function ClassBulkRecordModal({
           })}
           </div>
           )}
-        </div>
+          </>}
+        </fieldset>
 
-        <div style={{ padding: mobileMode ? '0 16px 14px' : '0 22px 18px', display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${bd}`, paddingTop: 12 }}>
+        <div className="staff-dialog-foot" style={{ padding: mobileMode ? '0 16px 14px' : '0 22px 18px', display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${bd}`, paddingTop: 12 }}>
           <button onClick={close} style={{ padding: '8px 16px', borderRadius: 8, fontSize: 13, border: `1px solid ${bd}`, background: '#fff', cursor: 'pointer', color: tx2, fontFamily: 'inherit' }}>취소</button>
-          <button className="bcr-bprim" onClick={saveBulkRec} disabled={saving} style={{ opacity: saving ? 0.7 : 1 }}>{saving ? '저장 중...' : '전체 저장'}</button>
+          <button className="bcr-bprim" onClick={attendanceOnly ? saveAttendance : saveBulkRec} disabled={saving || loading || loadedDate !== bulkDate} style={{ opacity: saving ? 0.7 : 1 }}>{saving ? '저장 중...' : attendanceOnly ? '출결 저장' : '전체 저장'}</button>
         </div>
       </div>
     </div>

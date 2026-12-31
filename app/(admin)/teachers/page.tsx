@@ -427,10 +427,10 @@ export default function TeachersPage(){
     .bapv{display:inline-flex;align-items:center;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;border:none;background:${gbg};color:${gr};font-family:inherit;}
     .bedt{display:inline-flex;align-items:center;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;border:1px solid ${bd};background:#fff;color:${tx2};font-family:inherit;}
     .fsel{padding:7px 11px;border:1px solid ${bd};border-radius:8px;font-size:12px;font-family:inherit;color:${tx2};background:#fff;outline:none;cursor:pointer;}
-    .tab-btn{padding:8px 20px;border:none;background:none;cursor:pointer;font-size:14px;font-family:inherit;color:${tx3};border-bottom:2.5px solid transparent;transition:all .15s;}
-    .tab-btn.active{color:${navy};font-weight:700;border-bottom-color:${navy};}
-    .sub-tab{padding:6px 16px;border:none;background:none;cursor:pointer;font-size:13px;font-family:inherit;color:${tx3};border-bottom:2px solid transparent;}
-    .sub-tab.active{color:${navy};font-weight:600;border-bottom-color:${navy};}
+
+
+
+
     .cd{min-height:${mobileMode?46:80}px;background:#fff;border:1px solid ${bd};border-radius:8px;padding:${mobileMode?'3px':'6px'};cursor:pointer;transition:background .15s;}
     .cd:hover{background:${navyM};}
     .cd.om{opacity:.35;cursor:default;pointer-events:none;}
@@ -456,10 +456,10 @@ export default function TeachersPage(){
       {/* 수정 모달 */}
       {editLog&&(
         <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.45)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-          <div style={{background:'#fff',borderRadius:14,width:'100%',maxWidth:480,boxShadow:'0 8px 40px rgba(0,0,0,.2)'}}>
-            <div style={{padding:'18px 22px',borderBottom:`1px solid ${bd}`,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="근무 기록" style={{background:'#fff',borderRadius:14,width:'100%',maxWidth:480,boxShadow:'0 8px 40px rgba(0,0,0,.2)'}}>
+            <div className="staff-dialog-head" style={{padding:'18px 22px',borderBottom:`1px solid ${bd}`,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
               <span style={{fontSize:15,fontWeight:700,color:tx}}>근무 기록 수정 · 승인</span>
-              <button onClick={closeEditLog} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:tx3}}>×</button>
+              <button className="staff-close" aria-label="닫기" onClick={closeEditLog} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:tx3}}>×</button>
             </div>
             <div style={{padding:'18px 22px'}}>
               <p style={{fontSize:12,color:tx3,marginBottom:14}}>
@@ -497,7 +497,7 @@ export default function TeachersPage(){
                 <input className="fi" value={editMemo} onChange={e=>setEditMemo(e.target.value)} placeholder="특이사항"/>
               </div>
             </div>
-            <div style={{padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end'}}>
+            <div className="staff-dialog-foot" style={{padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end'}}>
               <button onClick={closeEditLog} style={{padding:'8px 16px',borderRadius:8,border:`1px solid ${bd}`,background:'transparent',color:tx2,fontSize:13,cursor:'pointer',fontFamily:'inherit'}}>취소</button>
               <button onClick={saveEditLog} disabled={editSaving}
                 style={{padding:'8px 18px',borderRadius:8,border:'none',background:navy,color:'#fff',fontSize:13,fontWeight:600,cursor:editSaving?'not-allowed':'pointer',fontFamily:'inherit',opacity:editSaving?.7:1}}>
@@ -512,9 +512,9 @@ export default function TeachersPage(){
       {calDay&&(
         <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.45)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}
           onClick={()=>setCalDay(null)}>
-          <div style={{background:'#fff',borderRadius:14,width:'100%',maxWidth:480,boxShadow:'0 8px 40px rgba(0,0,0,.2)',maxHeight:'80vh',overflow:'auto'}}
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="출근 현황" style={{background:'#fff',borderRadius:14,width:'100%',maxWidth:480,boxShadow:'0 8px 40px rgba(0,0,0,.2)',maxHeight:'80vh',overflow:'auto'}}
             onClick={e=>e.stopPropagation()}>
-            <div style={{padding:'16px 20px',borderBottom:`1px solid ${bd}`,display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
+            <div className="staff-dialog-head" style={{padding:'16px 20px',borderBottom:`1px solid ${bd}`,display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
               <span style={{fontSize:14,fontWeight:700,color:tx}}>{calDay} 출근 현황</span>
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 {dayLogs(calDay).some(l=>!l.approved)&&(
@@ -523,7 +523,7 @@ export default function TeachersPage(){
                     {bulkApproving?'승인 중...':'일괄 승인'}
                   </button>
                 )}
-                <button onClick={()=>setCalDay(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:tx3}}>×</button>
+                <button className="staff-close" aria-label="닫기" onClick={()=>setCalDay(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:tx3}}>×</button>
               </div>
             </div>
             <div style={{padding:'16px 20px'}}>
@@ -574,13 +574,12 @@ export default function TeachersPage(){
 
       <div style={{marginBottom:mobileMode?14:20}}>
         <h1 style={{fontSize:mobileMode?17:21,fontWeight:700,color:tx}}>선생님 관리</h1>
-        {!mobileMode && <p style={{fontSize:13,color:tx2,marginTop:4}}>선생님 승인, 역할 변경, 출근 현황을 관리합니다</p>}
       </div>
 
       {/* 메인 탭 */}
-      <div style={{borderBottom:`1px solid ${bd}`,marginBottom:mobileMode?14:20,display:'flex',gap:4}}>
+      <div className="section-tabs" style={{marginBottom:mobileMode?14:20}}>
         {['선생님 목록','출근부'].map((t,i)=>(
-          <button key={i} className={`tab-btn${tabIdx===i?' active':''}`}
+          <button key={i} aria-pressed={tabIdx===i}
             onClick={()=>{setTabIdx(i);setSelTeacher(null)}}>
             {t}
           </button>
@@ -676,9 +675,9 @@ export default function TeachersPage(){
               }}>›</button>
             </div>
             <div style={{display:'flex',alignItems:'center',gap:14}}>
-              <div style={{borderBottom:`1px solid ${bd}`,display:'flex',gap:2}}>
+              <div className="section-tabs">
                 {['달력','선생님별'].map((t,i)=>(
-                  <button key={i} className={`sub-tab${attTabIdx===i?' active':''}`}
+                  <button key={i} aria-pressed={attTabIdx===i}
                     onClick={()=>{setAttTabIdx(i);setSelTeacher(null)}}>
                     {t}
                   </button>

@@ -1,4 +1,5 @@
 'use client'
+import './section-tabs.css'
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useResetMenuScroll } from '@/lib/use-reset-menu-scroll'
@@ -14,17 +15,14 @@ import { IconSmartphone } from '@/components/icons'
 import ThemeToggle from '@/components/ui/ThemeToggle'
 import { InternalThemeProvider } from '@/context/InternalThemeContext'
 
-// 관리자용 FCM 토큰 등록 — 학부모(register-fcm-token 엣지함수)와 달리 관리자는 Supabase Auth
-// 세션이 있어 RLS(본인 user_id만)로 바로 보호되므로 클라이언트에서 직접 upsert한다.
-async function registerAdminFCMToken(userId: string) {
+async function registerStaffDevice(promptPermission: boolean) {
   try {
-    const token = await requestFCMToken()
+    const token = await requestFCMToken(promptPermission)
     if (!token) return
-    await supabase.from('admin_fcm_tokens').delete().eq('user_id', userId)
-    await supabase.from('admin_fcm_tokens').insert({ user_id: userId, token })
-  } catch (e) {
-    console.error('[FCM] 관리자 토큰 등록 오류:', e)
-  }
+    const { error } = await supabase.rpc('register_staff_feedback_device', { p_token: token })
+    if (!error) localStorage.setItem('staff_feedback_device', token)
+    if (error) console.error('[FCM] 교직원 토큰 등록 오류:', error.message)
+  } catch (error) { console.error('[FCM] 교직원 토큰 등록 오류:', error) }
 }
 
 function pathToMenuKey(pathname: string): string | null {
@@ -118,9 +116,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       router.replace('/')
       return
     }
-    if (!initDone.current && role === 'admin' && teacher?.userId) {
-      registerAdminFCMToken(teacher.userId)
-    }
+    if (teacher?.userId) void registerStaffDevice(role === 'admin' || role === 'teacher')
     initDone.current = true
   }, [loading, role, router, teacher?.userId])
 

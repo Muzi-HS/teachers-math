@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -73,7 +73,8 @@ function AdminInquiriesPageInner() {
 
   function toast(msg: string, ok = true) { setNotif({ msg, ok }); setTimeout(() => setNotif(null), 3000) }
 
-  useEffect(() => { fetchAll() }, [])
+  const loadOnMount = useEffectEvent(fetchAll)
+  useEffect(() => { void loadOnMount() }, [])
 
   // 푸시 알림 탭 등으로 /inquiries?parentId=123 형태로 들어오면 해당 학부모 대화를 자동으로 연다
   const appliedDeepLinkRef = useRef(false)
@@ -216,7 +217,6 @@ function AdminInquiriesPageInner() {
   }
 
   const selParent = selParentId ? parentsMap[selParentId] : null
-  const totalUnread = conversations.reduce((s, c) => s + c.unread, 0)
 
   const css = `
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
@@ -248,9 +248,6 @@ function AdminInquiriesPageInner() {
       {(!mobileMode || !selParentId) && (
         <div style={{ marginBottom: mobileMode ? 12 : 16, flexShrink: 0 }}>
           <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>문의하기</h1>
-          <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>
-            학부모 문의 및 답변 {totalUnread > 0 && <span style={{ color: re, fontWeight: 600 }}>· 안읽음 {totalUnread}건</span>}
-          </p>
         </div>
       )}
 
@@ -395,16 +392,16 @@ function AdminInquiriesPageInner() {
           display: 'flex', alignItems: mobileMode ? 'flex-end' : 'center', justifyContent: 'center',
           padding: mobileMode ? 0 : 16,
         }}>
-          <div onClick={e => e.stopPropagation()} style={{
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="새 문의 보내기" onClick={e => e.stopPropagation()} style={{
             background: '#fff', width: mobileMode ? '100%' : 420, maxWidth: '100%',
             maxHeight: mobileMode ? '80vh' : '75vh', display: 'flex', flexDirection: 'column',
             borderRadius: mobileMode ? '16px 16px 0 0' : 12,
             boxShadow: '0 -8px 30px rgba(0,0,0,.15)',
           }}>
-            <div style={{ padding: '16px 18px 12px', borderBottom: `1px solid ${bd}`, flexShrink: 0 }}>
+            <div className="staff-dialog-head" style={{ padding: '16px 18px 12px', borderBottom: `1px solid ${bd}`, flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <span style={{ fontSize: 15, fontWeight: 700, color: tx }}>새 문의 보내기</span>
-                <button onClick={() => { setNewMsgModal(false); setStudentSearch('') }} style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 15, color: tx2 }}>×</button>
+                <button className="staff-close" aria-label="닫기" onClick={() => { setNewMsgModal(false); setStudentSearch('') }} style={{ width: 26, height: 26, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 15, color: tx2 }}>×</button>
               </div>
               <div className="iq-sbox">
                 <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke={tx3}><circle cx="11" cy="11" r="8" strokeWidth={2} /><path strokeWidth={2} d="M21 21l-4.35-4.35" /></svg>

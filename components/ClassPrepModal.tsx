@@ -201,11 +201,11 @@ export default function ClassPrepModal({
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', zIndex: 1000, display: 'flex', alignItems: mobileMode ? 'flex-end' : 'center', justifyContent: 'center', padding: mobileMode ? 0 : 16 }}>
       <style>{css}</style>
-      <div className="cp-modal" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, maxWidth: '100%', maxHeight: mobileMode ? '92vh' : '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
+      <div role="dialog" aria-modal="true" aria-label={`${className} 수업 준비`} className="cp-modal staff-dialog" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: mobileMode ? '16px 16px 0 0' : 12, maxWidth: '100%', maxHeight: mobileMode ? '92vh' : '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
         <fieldset disabled={generating} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <div style={{ padding: mobileMode ? '12px 16px' : '14px 22px', minHeight: mobileMode ? 56 : 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid ${bd}` }}>
+        <div className="staff-dialog-head" style={{ padding: mobileMode ? '12px 16px' : '14px 22px', minHeight: mobileMode ? 56 : 58, boxSizing: 'border-box', display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1, borderBottom: `1px solid ${bd}` }}>
           <span style={{ fontSize: 16, lineHeight: 1.4, fontWeight: 700, color: tx }}>{className} 수업 준비</span>
-          <button type="button" onClick={close} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 20, color: tx2 }}>×</button>
+          <button className="staff-close" type="button" onClick={close} aria-label="닫기" style={{ width: 32, height: 32, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 20, color: tx2 }}>×</button>
         </div>
 
         <div style={{ padding: '14px 22px' }}>
@@ -216,11 +216,6 @@ export default function ClassPrepModal({
             </div>
           )}
 
-          <p style={{ fontSize: 12, color: tx3, marginBottom: 14 }}>
-            학생을 선택하고 오늘의 진도를 입력하면, 학생별 &quot;오늘의 공부&quot; 안내문(엑셀, 원본 양식 그대로)이
-            시트 1개에 학생별 페이지로 담겨 파일 1개로 다운로드됩니다. (인쇄 시 학생별로 페이지가 나뉩니다)
-            입력한 진도는 오늘 날짜의 수업기록 작성 시 수업 내용(진도)에 자동으로 반영됩니다.
-          </p>
 
           {!loading && (
             <div className="cp-card" style={{ background: bg }}>
@@ -268,7 +263,7 @@ export default function ClassPrepModal({
           ))}
         </div>
 
-        <div style={{ padding: '0 22px 18px', display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${bd}`, paddingTop: 12 }}>
+        <div className="staff-dialog-foot" style={{ padding: '0 22px 18px', display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', position: 'sticky', bottom: 0, background: '#fff', borderTop: `1px solid ${bd}`, paddingTop: 12 }}>
           <button onClick={close} style={{ padding: '8px 16px', borderRadius: 8, fontSize: 13, border: `1px solid ${bd}`, background: '#fff', cursor: 'pointer', color: tx2, fontFamily: 'inherit' }}>닫기</button>
           <button onClick={generate} disabled={generating || loading} style={{
             padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, border: 'none',

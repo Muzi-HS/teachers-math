@@ -1,0 +1,21 @@
+/* Section navigation uses the same underline and count badges as video management. */
+.admin-shell .section-tabs {
+  display:flex; align-items:stretch; gap:clamp(12px, 3vw, 24px);
+  max-width:100%; min-width:0; overflow-x:auto;
+  border-bottom:1px solid var(--ui-border);
+}
+.admin-shell .section-tabs > button {
+  flex:none; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  margin:0; padding:8px 1px 10px; min-height:40px;
+  border:0; border-bottom:2px solid transparent; border-radius:0;
+  background:transparent; color:var(--ui-text-2);
+  font:inherit; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;
+}
+.admin-shell .section-tabs > button:is([aria-current=page],[aria-selected=true],[aria-pressed=true]) {
+  border-bottom-color:var(--ui-primary); color:var(--ui-primary); font-weight:700;
+}
+.admin-shell .section-tabs > button:focus-visible { outline-offset:-3px; }
+.admin-shell .section-tabs > button > span {
+  padding:1px 7px; border-radius:12px; background:var(--ui-surface-2);
+  color:var(--ui-text-2); font-size:10px; font-weight:500;
+}

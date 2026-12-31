@@ -116,15 +116,14 @@ export default function TestsPage() {
         try {
           const stats = await loadStats(batch, controller.signal)
           if (controller.signal.aborted) return
-          setTestStats(current => ({ ...current, ...stats }))
+          setTestStats(current => start === 0 ? stats : { ...current, ...stats })
         } catch {
           if (controller.signal.aborted) return
           const failed = Object.fromEntries(batch.map(t => [t.id, null]))
-          setTestStats(current => ({ ...current, ...failed }))
+          setTestStats(current => start === 0 ? failed : { ...current, ...failed })
         }
       }
     }
-    setTestStats({})
     void fetchStats()
     return () => controller.abort()
   }, [tests, showArchived, statsRevision])
@@ -403,7 +402,6 @@ export default function TestsPage() {
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:mobileMode?14:20}}>
           <div>
             <h1 style={{fontSize:mobileMode?17:21,fontWeight:700,color:tx}}>테스트 관리</h1>
-            {!mobileMode && <p style={{fontSize:13,color:tx2,marginTop:4}}>날짜를 클릭하면 해당일 테스트를 확인합니다</p>}
           </div>
         </div>
 
@@ -678,13 +676,13 @@ export default function TestsPage() {
 
       {editSc&&curTest&&(
         <div onClick={()=>setEditSc(null)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.42)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-          <div onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:12,width:440,maxWidth:'100%',boxShadow:'0 20px 60px rgba(0,0,0,.15)'}}>
-            <div style={{padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="성적 수정" onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:12,width:440,maxWidth:'100%',boxShadow:'0 20px 60px rgba(0,0,0,.15)'}}>
+            <div className="staff-dialog-head" style={{padding:'18px 22px 0',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
               <div>
                 <span style={{fontSize:15,fontWeight:600,color:tx}}>{editSc.row.students?.name} 성적 수정</span>
                 <p style={{fontSize:12,color:tx3,marginTop:2}}>{curTest.name} · 총 {curTest.total}문항</p>
               </div>
-              <button onClick={()=>setEditSc(null)} style={{width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2}}>×</button>
+              <button className="staff-close" aria-label="닫기" onClick={()=>setEditSc(null)} style={{width:28,height:28,borderRadius:'50%',border:'none',background:bg,cursor:'pointer',fontSize:17,color:tx2}}>×</button>
             </div>
             <div style={{padding:'18px 22px'}}>
               <div style={{display:'grid',gridTemplateColumns:mobileMode?'1fr':'1fr 1fr',gap:12}}>
@@ -705,7 +703,7 @@ export default function TestsPage() {
                 </div>
               </div>
             </div>
-            <div style={{padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end'}}>
+            <div className="staff-dialog-foot" style={{padding:'0 22px 18px',display:'flex',gap:8,justifyContent:'flex-end'}}>
               <button onClick={()=>setEditSc(null)} style={{padding:'8px 16px',borderRadius:8,fontSize:13,border:`1px solid ${bd}`,background:'#fff',cursor:'pointer',color:tx2,fontFamily:'inherit'}}>취소</button>
               <button className="bprim" onClick={saveEditedSc} disabled={saving} style={{opacity:saving?0.7:1}}>{saving?'저장 중...':'저장'}</button>
             </div>

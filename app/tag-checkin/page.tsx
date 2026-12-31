@@ -28,7 +28,7 @@ type ParentSession = { parentId: number; phone: string; children: Child[]; sessi
 type Candidate = { studentId: number; studentName: string; school: string | null; parentId: number }
 
 type Screen = { kind: 'loading' } | { kind: 'input' } | { kind: 'select'; candidates: Candidate[] } | { kind: 'confirm'; c: Candidate }
-  | { kind: 'success'; name: string; late: boolean; already: boolean } | { kind: 'error'; message: string }
+  | { kind: 'success'; name: string; lessonName?: string; late: boolean; already: boolean } | { kind: 'nextLesson'; c: Candidate; nextId: number; nextName: string } | { kind: 'error'; message: string }
 
 export default function TagCheckinPage() {
   const [digits, setDigits] = useState('')
@@ -118,7 +118,7 @@ export default function TagCheckinPage() {
     }
   }
 
-  async function confirmCheckin(c: Candidate) {
+  async function confirmCheckin(c: Candidate, classId?: number) {
     setBusy(true)
     try {
       // 이 세션 토큰은 뒷 4자리 확인 시 그 학부모 앞으로 발급된 것 — 정말 이 학부모의
@@ -132,7 +132,7 @@ export default function TagCheckinPage() {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
           },
-          body: JSON.stringify({ student_id: c.studentId, session_token: session?.sessionToken }),
+          body: JSON.stringify({ student_id: c.studentId, class_id: classId, session_token: session?.sessionToken }),
         }
       )
       const result = await res.json().catch(() => null)
@@ -149,7 +149,11 @@ export default function TagCheckinPage() {
       // 알림 등록과 달리, 여기서는 등원 체크인 자체와 동일한 신뢰 수준(뒷 4자리 확인)만 있으면
       // 충분하다고 보고 PIN을 따로 요구하지 않는다.
       if (session) registerThisDeviceForNotifications(c.studentId, session.sessionToken)
-      setScreen({ kind: 'success', name: c.studentName, late: !!result.late, already: !!result.already })
+      if (result.nextId) {
+        setScreen({ kind: 'nextLesson', c, nextId: result.nextId, nextName: result.nextName })
+        return
+      }
+      setScreen({ kind: 'success', name: c.studentName, lessonName: result.lessonName, late: !!result.late, already: !!result.already })
     } catch {
       setScreen({ kind: 'error', message: '네트워크 오류로 처리하지 못했습니다.' })
     } finally {
@@ -255,10 +259,19 @@ export default function TagCheckinPage() {
           </>
         )}
 
+        {screen.kind === 'nextLesson' && (
+          <div>
+            <p style={{ marginBottom: 16 }}>현재 수업은 이미 출석했습니다.</p>
+            <button type="button" disabled={busy} onClick={() => confirmCheckin(screen.c, screen.nextId)}
+              style={{ ...backBtnStyle, background: navy, color: '#fff' }}>{screen.nextName} 수업 출석</button>
+            <button type="button" disabled={busy} onClick={reset} style={backBtnStyle}>완료</button>
+          </div>
+        )}
+
         {screen.kind === 'success' && (
           <div style={{ padding: '30px 0' }}>
             <p style={{ marginBottom: 12, color: gr, display: 'flex', justifyContent: 'center' }}><IconCheck size={40} strokeWidth={2.5} /></p>
-            <p style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginBottom: 8 }}>{screen.name} 학생</p>
+            <p style={{ fontSize: 22, fontWeight: 900, color: '#fff', marginBottom: 8 }}>{screen.name} 학생{screen.lessonName && ` · ${screen.lessonName}`}</p>
             <p style={{ fontSize: 16, color: gr, fontWeight: 700 }}>
               {screen.already ? '이미 등원 처리되었습니다' : `등원 완료!${screen.late ? ' (지각)' : ''}`}
             </p>

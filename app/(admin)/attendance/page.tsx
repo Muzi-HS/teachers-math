@@ -186,7 +186,6 @@ export default function AttendancePage() {
 
       <div style={{marginBottom:mobileMode?14:20}}>
         <h1 style={{fontSize:mobileMode?17:21,fontWeight:700,color:tx}}>출근부</h1>
-        {!mobileMode && <p style={{fontSize:13,color:tx2,marginTop:4}}>근무 시간대를 입력하고 관리자 승인을 받으세요</p>}
       </div>
 
       {/* 이번 달 통계 */}

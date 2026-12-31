@@ -358,9 +358,9 @@ export default function SchedulePage() {
         .schedule-page .fi:focus{border-color:${navy};}
         .schedule-page .rr{display:flex;gap:16px;margin-top:6px;}
         .schedule-page .rr label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;}
-        .schedule-tabs{display:flex;border-bottom:1px solid var(--ui-border);gap:4px;margin-bottom:22px;}
-        .schedule-tabs button{border:0;border-bottom:2px solid transparent;background:none;color:var(--ui-text-2);font:inherit;font-size:13px;padding:12px 20px;cursor:pointer;}
-        .schedule-tabs button[aria-selected=true]{color:var(--ui-primary);border-bottom-color:var(--ui-primary);font-weight:700;}
+
+
+
         .schedule-page .lb{display:block;font-size:12px;font-weight:500;color:${tx2};margin-bottom:5px;}
       `}</style>
 
@@ -371,7 +371,7 @@ export default function SchedulePage() {
                 </div>
             )}
 
-            {role === 'admin' && <div className="schedule-tabs" role="tablist" aria-label="일정 구분">
+            {role === 'admin' && <div className="section-tabs" style={{ marginBottom: 20 }} role="tablist" aria-label="일정 구분">
                 {(['academy', 'admin'] as const).map(tab => <button key={tab} id={`schedule-tab-${tab}`} role="tab" tabIndex={scheduleTab === tab ? 0 : -1} aria-selected={scheduleTab === tab} aria-controls="schedule-panel" onClick={() => setScheduleTab(tab)} onKeyDown={event => {
                     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
                         event.preventDefault()
@@ -386,7 +386,6 @@ export default function SchedulePage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: mobileMode ? 14 : 20, flexWrap: 'wrap', gap: 10 }}>
                 <div>
                     <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>학원 일정</h1>
-                    {!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>날짜를 선택하면 일정과 결석·지각을 함께 확인할 수 있습니다</p>}
                 </div>
                 {canWrite && (
                     <button className="bgold" onClick={() => openAdd(selectedDate ?? kstDateStr())}>
@@ -600,10 +599,10 @@ export default function SchedulePage() {
             {/* 모달 */}
             {modal && (
                 <div onClick={() => setModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-                    <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 560, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
-                        <div style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="staff-dialog" role="dialog" aria-modal="true" aria-label="일정" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 560, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.15)' }}>
+                        <div className="staff-dialog-head" style={{ padding: '18px 22px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span style={{ fontSize: 15, fontWeight: 600, color: tx }}>{editId ? '일정 수정' : '일정 추가'}</span>
-                            <button onClick={() => setModal(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2 }}>×</button>
+                            <button className="staff-close" aria-label="닫기" onClick={() => setModal(false)} style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: bg, cursor: 'pointer', fontSize: 17, color: tx2 }}>×</button>
                         </div>
                         <div style={{ padding: '18px 22px' }}>
 
@@ -705,7 +704,7 @@ export default function SchedulePage() {
                             </div>
                         </div>
 
-                        <div style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <div className="staff-dialog-foot" style={{ padding: '0 22px 18px', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                             <button className="bout" onClick={() => setModal(false)}>취소</button>
                             <button className="bgold" onClick={save} disabled={saving} style={{ opacity: saving ? 0.7 : 1 }}>
                                 {saving ? '저장 중...' : '저장'}

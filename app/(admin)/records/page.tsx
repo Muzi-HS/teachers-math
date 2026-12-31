@@ -95,15 +95,15 @@ export default function RecordsPage() {
   useEffect(() => {
     currentDate.current = selDate
     if (role === 'admin' || assignedClassIds) void fetchDayRecs()
-    return () => { dayRequest.current++ }
+    return () => { dayRequest.current = dayRequest.current + 1 }
   }, [selDate, role, assignedClassIds]) // eslint-disable-line react-hooks/exhaustive-deps
   // 대시보드 등에서 ?date=YYYY-MM-DD 로 들어온 경우 해당 날짜로 바로 이동
   useEffect(() => {
     if (dateParamHandled.current) return
     const dt = searchParams.get('date')
     if (!dt) return
-    dateParamHandled.current = true
     const timer = window.setTimeout(() => {
+      dateParamHandled.current = true
       setSelDate(dt)
       const [year, month] = dt.split('-').map(Number)
       setLlYear(year)
@@ -112,6 +112,17 @@ export default function RecordsPage() {
     }, 0)
     return () => window.clearTimeout(timer)
   }, [searchParams])
+
+  const focusedFeedback = useRef<string | null>(null)
+  useEffect(() => {
+    const id = searchParams.get('feedback')
+    if (!id || focusedFeedback.current === id || selDate !== searchParams.get('date') || loading) return
+    const target = document.getElementById(`feedback-${id}`) ?? document.getElementById(`record-${id}`)
+    if (!target) return
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'center' })
+    focusedFeedback.current = id
+  }, [dayRecs, loading, searchParams, selDate])
 
   async function fetchBase() {
     const { data: assignments, error: assignmentsError } = await supabase
@@ -557,7 +568,6 @@ export default function RecordsPage() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: mobileMode ? 14 : 20 }}>
         <div>
           <h1 style={{ fontSize: mobileMode ? 17 : 21, fontWeight: 700, color: tx }}>수업 기록</h1>
-          {!mobileMode && <p style={{ fontSize: 13, color: tx2, marginTop: 4 }}>날짜를 선택하면 해당 날짜에 작성된 수업 기록을 확인할 수 있습니다</p>}
         </div>
       </div>
 
@@ -649,7 +659,6 @@ export default function RecordsPage() {
                 <input type="checkbox" checked={unsentOnly} onChange={e => setUnsentOnly(e.target.checked)} />
                 미발송 반만 보기 {`(${unsentGroups.length}개)`}
               </label>
-              <p style={{ fontSize: 11, color: tx3, margin: '6px 0 0' }}>미공개 수업기록이 남아 있는 반을 표시합니다. 발송 완료는 학부모에게 기록을 공개한 상태이며, 푸시 알림 수신 여부는 무관합니다.</p>
             </div>
           )}
           {loading ? (
@@ -697,7 +706,7 @@ export default function RecordsPage() {
                 const cls = classes.find(c => c.id === r.class_id)
                 const tItems = r.record_test_items ?? []
                 return (
-                  <div key={r.id} className="rc" style={isHighlighted(r) ? { border: `2px solid ${hlYellow}` } : undefined}>
+                  <div key={r.id} id={`record-${r.id}`} tabIndex={-1} className="rc" style={isHighlighted(r) ? { border: `2px solid ${hlYellow}` } : undefined}>
                     {/* 카드 헤더 */}
                     <div className="rch">
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexShrink: 0 }}>
@@ -819,7 +828,7 @@ export default function RecordsPage() {
 
                 {/* 학부모 의견 — 학부모와 주고받는 대화 */}
                 {(commentsByRecord[r.id] ?? []).length > 0 && (
-                  <div className="pc" style={{ marginTop: 0 }}>
+                  <div id={`feedback-${r.id}`} tabIndex={-1} className="pc" style={{ marginTop: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
                       <div style={{ width: 3, height: 14, background: gold, borderRadius: 2 }} />
                       <span style={{ fontSize: 13, fontWeight: 600, color: gold }}>학부모 의견</span>

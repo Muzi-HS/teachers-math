@@ -6,16 +6,19 @@ export type StreakRec = { date: string; hw_rate: number }
 export function computeStreak(chronoRecs: StreakRec[]): { current: number; best: number } {
   let best = 0
   let running = 0
+  const days = new Map<string, boolean>()
   for (const r of chronoRecs) {
-    if (r.hw_rate === -1) continue
-    if (r.hw_rate === 100) { running++; best = Math.max(best, running) }
-    else running = 0
+    if (r.hw_rate !== -1) days.set(r.date, (days.get(r.date) ?? true) && r.hw_rate === 100)
+  }
+  for (const complete of days.values()) {
+    running = complete ? Math.min(20, running + 1) : 0
+    best = Math.max(best, running)
   }
   return { current: running, best }
 }
 
-// 쿠폰 시스템에서 다루는 마일스톤 (5일 단위, 최대 30일)
-export const COUPON_MILESTONES = [5, 10, 15, 20, 25, 30]
+// 쿠폰 시스템에서 다루는 마일스톤 (5일 단위, 최대 20일)
+export const COUPON_MILESTONES = [5, 10, 15, 20]
 
 // 쿠폰함에 표시할 짧은 사용 코드 — 학생이 학원에서 이 코드를 보여주면 관리자가
 // 학생을 일일이 찾지 않고 코드로 바로 검색해서 사용 처리할 수 있다.

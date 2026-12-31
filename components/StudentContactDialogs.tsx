@@ -3,7 +3,7 @@ import ContactDialog from './ContactDialog'
 import styles from './StudentContactDialogs.module.css'
 
 export function PhoneContactDialog({ label, display, number, onClose }: { label:string; display:string; number:string; onClose:() => void }) {
-  return <ContactDialog title={label} description="연락 방법을 선택하세요." onClose={onClose}>
+  return <ContactDialog title={label} onClose={onClose}>
     <div className={styles.phoneCard}><p>전화번호</p><strong>{display}</strong></div>
     <div className={styles.actions}>
       <a className={styles.primary} href={`tel:${number}`} onClick={onClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m7 3 3 5-2 2a14 14 0 0 0 6 6l2-2 5 3-1 3c-1 3-8 0-12-4S1 5 4 4l3-1Z" /></svg>전화 걸기</a>
@@ -19,7 +19,7 @@ export function ContactSaveDialog({ students, selectedIds, target, onTargetChang
 }) {
   const selectedCount = students.filter(s => selectedIds.includes(s.id)).length
   const allSelected = students.length > 0 && selectedCount === students.length
-  return <ContactDialog title="연락처 저장" description="현재 검색·필터 결과에서 저장할 학생을 선택하세요." onClose={onClose} footer={
+  return <ContactDialog title="연락처 저장" onClose={onClose} footer={
     <div className={styles.saveButtons}>
       <button type="button" className={styles.secondary} disabled={!students.length} onClick={() => onSave(true)}>전체 저장</button>
       <button type="button" className={styles.primary} disabled={!selectedCount} onClick={() => onSave(false)}>선택 저장{selectedCount > 0 ? ` (${selectedCount}명)` : ''}</button>
@@ -37,6 +37,5 @@ export function ContactSaveDialog({ students, selectedIds, target, onTargetChang
         <span>{s.name}</span><span className={styles.school}>{s.school_type}</span>
       </label>)}
     </div>
-    <p className={styles.help}>내려받은 .vcf 파일을 열어 휴대폰 연락처에 추가하세요.<br />번호가 없거나 잘못된 항목은 제외됩니다.</p>
   </ContactDialog>
 }

@@ -101,9 +101,9 @@
 .growthDetail { text-align: center; border: 1px solid #E0E9DE; border-radius: 16px; padding: 22px 16px 16px; background: white; }
 .growthDetail h3 { font-size: 13px; font-weight: 500; margin: 0 0 24px; color: #557660; }
 .progress { position: relative; }
-.progressLine { position: absolute; left: 8.333%; right: 8.333%; top: 4px; height: 2px; background: #E1E8DF; }
+.progressLine { position: absolute; left: 12.5%; right: 12.5%; top: 4px; height: 2px; background: #E1E8DF; }
 .progressLine span { display: block; height: 100%; background: #41835B; }
-.progress ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, 1fr); position: relative; }
+.progress ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
 .progress li { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 10px; color: #7F9080; }
 .progress li > span { width: 10px; height: 10px; background: #E1E8DF; border-radius: 50%; border: 1px solid #CDDACD; }
 .progress li > span[data-reached=true] { background: #41835B; border-color: #41835B; }

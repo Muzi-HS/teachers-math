@@ -1,15 +1,17 @@
 'use client'
-import { homeworkMetricLabel } from '@/lib/records'
+import { hasHomeworkMeasurement } from '@/lib/records'
 import { attendanceLabel, type AttendanceStatus } from '@/lib/record-attendance'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { IconArrowLeft, IconInbox, IconClipboard } from '@/components/icons'
 import { useMobileMode } from '@/context/MobileModeContext'
+import StudentLessonCard from './StudentLessonCard'
+import StudentReportPrint from './StudentReportPrint'
 
 type Student = { id:number; name:string; birth_year:number; school:string }
 type Class_  = { id:number; name:string }
-type Rec = {
+export type Rec = {
   id:number; student_id:number; date:string
   content:string; homework:string
   hw_rate:number; hw_cor:number; attitude:number
@@ -19,14 +21,14 @@ type Rec = {
 
 const navy='var(--ui-primary)', navyM='var(--ui-surface-2)'
 const gold='var(--ui-primary)'
-const bg='var(--ui-bg)', bd='var(--ui-border)'
+const bd='var(--ui-border)'
 const tx='var(--ui-text)', tx2='var(--ui-text-2)', tx3='var(--ui-text-3)'
-const re='var(--ui-danger)', rbg='var(--ui-danger-bg)', gr='var(--ui-success)', gbg='var(--ui-success-bg)'
+const re='var(--ui-danger)', gr='var(--ui-success)', gbg='var(--ui-success-bg)'
 
 function rateColor(v:number){ return v>=80?'var(--ui-success)':v>=60?'var(--ui-warning)':'var(--ui-danger)' }
 function ageOf(b:number){ return new Date().getFullYear()-b+1 }
 
-export default function StudentStatsView(){
+export default function StudentStatsView({ teacherView }: { teacherView: boolean }){
   const { mobileMode } = useMobileMode()
   const [students, setStudents] = useState<Student[]>([])
   const [classes,  setClasses]  = useState<Class_[]>([])
@@ -35,84 +37,122 @@ export default function StudentStatsView(){
   const [selStu,   setSelStu]   = useState<Student|null>(null)
   const [recs,     setRecs]     = useState<Rec[]>([])
   const [loading,  setLoading]  = useState(false)
+  const [error, setError] = useState('')
+  const selection = useRef(0)
 
 
-  async function fetchBase(){
-    const [{data:s},{data:c},{data:cs}] = await Promise.all([
-      supabase.from('students').select('id,name,birth_year,school').order('name'),
-      supabase.from('classes').select('id,name').order('name'),
-      supabase.from('class_students').select('student_id,class_id'),
-    ])
-    setStudents(s??[])
-    setClasses(c??[])
-    const map:Record<number,number>={}
-    for(const r of(cs??[]))map[r.student_id]=r.class_id
-    setCsMap(map)
-  }
+  useEffect(() => {
+    async function fetchBase(){
+      if (teacherView) {
+        const { data, error } = await supabase.rpc('teacher_student_directory')
+        if (error) { setError('담당 학생 목록을 불러오지 못했습니다.'); return }
+        setStudents(data.students)
+        setClasses(data.classes)
+        setCsMap(Object.fromEntries(data.memberships.map((m: { student_id:number; class_id:number }) => [m.student_id, m.class_id])))
+        return
+      }
+      const [{data:s},{data:c},{data:cs}] = await Promise.all([
+        supabase.from('students').select('id,name,birth_year,school').order('name'),
+        supabase.from('classes').select('id,name').order('name'),
+        supabase.from('class_students').select('student_id,class_id'),
+      ])
+      setStudents(s??[])
+      setClasses(c??[])
+      const map:Record<number,number>={}
+      for(const r of(cs??[]))map[r.student_id]=r.class_id
+      setCsMap(map)
+    }
 
-  useEffect(() => { const timer = window.setTimeout(() => { void fetchBase() }, 0); return () => window.clearTimeout(timer) }, [])
+    void fetchBase()
+  }, [teacherView])
 
   async function selectStu(s:Student){
+    const request = ++selection.current
     setSelStu(s)
+    setRecs([])
+    setError('')
     setLoading(true)
-
-    // 1. records 기본 조회
-    const{data:recsData}=await supabase
-      .from('records')
-      .select('*')
-      .eq('student_id',s.id)
-      .eq('is_draft',false)
-      .order('date',{ascending:true})
-
-    if(!recsData||recsData.length===0){ setRecs([]); setLoading(false); return }
-
-    // 2. record_test_items 별도 조회 (join RLS 우회)
-    const recIds=recsData.map(r=>r.id)
-    const{data:items}=await supabase
-      .from('record_test_items')
-      .select('id,record_id,test_id,t_total,t_cor,t_score')
-      .in('record_id',recIds)
-
-    // 3. tests 이름 조회
-    const testIds=[...new Set((items??[]).map(x=>x.test_id))]
-    const testsMap:Record<number,string>={}
-    if(testIds.length>0){
-      const{data:testsData}=await supabase.from('tests').select('id,name').in('id',testIds)
-      for(const t of(testsData??[]))testsMap[t.id]=t.name
+    if (teacherView) {
+      const { data, error } = await supabase.rpc('teacher_student_stats', { p_student_id: s.id })
+      if (request !== selection.current) return
+      if (error) {
+        setSelStu(null)
+        if (error.code === '42501') setStudents(list => list.filter(student => student.id !== s.id))
+        setError(error.code === '42501' ? '이 학생의 조회 권한이 없습니다.' : '학생 통계를 불러오지 못했습니다.')
+      } else setRecs(data)
+      setLoading(false)
+      return
     }
 
-    // 4. record_id별 그룹화
-    type TestItemRow = { test_id:number; t_total:number; t_cor:number; t_score:number; tests:{name:string}|null }
-    const itemsByRecord:Record<number,TestItemRow[]>={}
-    for(const item of(items??[])){
-      if(!itemsByRecord[item.record_id])itemsByRecord[item.record_id]=[]
-      itemsByRecord[item.record_id].push({
-        test_id:item.test_id, t_total:item.t_total, t_cor:item.t_cor, t_score:item.t_score,
-        tests:{name:testsMap[item.test_id]??''},
-      })
+    // Page both lists so the all-time report includes older lessons and tests.
+    try {
+      const history: Rec[] = []
+      const pageSize = 250
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from('records').select('*')
+          .eq('student_id', s.id).eq('is_draft', false).order('date').order('id')
+          .range(offset, offset + pageSize - 1)
+        if (request !== selection.current) return
+        if (error) throw error
+        history.push(...data as Rec[])
+        if (data.length < pageSize) break
+      }
+      const byId = new Map(history.map(record => [record.id, record]))
+      const testIds = new Set<number>()
+      for (let i = 0; i < history.length; i += 100) {
+        const ids = history.slice(i, i + 100).map(r => r.id)
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error } = await supabase.from('record_test_items')
+            .select('record_id,test_id,t_total,t_cor,t_score').in('record_id', ids)
+            .order('id').range(offset, offset + pageSize - 1)
+          if (request !== selection.current) return
+          if (error) throw error
+          for (const item of data) {
+            const record = byId.get(item.record_id)
+            if (record) (record.record_test_items ??= []).push({ ...item, tests: null })
+            if (item.test_id != null) testIds.add(item.test_id)
+          }
+          if (data.length < pageSize) break
+        }
+      }
+      const ids = [...testIds]
+      const names = new Map<number,string>()
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.from('tests').select('id,name').in('id', ids.slice(i,i+100))
+        if (request !== selection.current) return
+        if (error) throw error
+        for (const test of data) names.set(test.id, test.name)
+      }
+      for (const record of history) {
+        for (const item of record.record_test_items ?? []) {
+          const name = names.get(item.test_id)
+          if (name) item.tests = { name }
+        }
+      }
+      setRecs(history)
+    } catch {
+      if (request === selection.current) setError('학생 통계를 불러오지 못했습니다. 학생을 다시 선택해 주세요.')
+    } finally {
+      if (request === selection.current) setLoading(false)
     }
-
-    const merged=recsData.map(r=>({...r,record_test_items:itemsByRecord[r.id]??[]}))
-    setRecs(merged as Rec[])
-    setLoading(false)
   }
 
-  function clearStu(){ setSelStu(null); setRecs([]); setSearch('') }
+  function clearStu(){ selection.current++; setSelStu(null); setRecs([]); setSearch(''); setError('') }
 
   const filtered = students.filter(s=>s.name.includes(search))
 
   // 통계 계산
-  const hwRecs   = recs.filter(r=>r.hw_rate>=0)
-  const corRecs  = recs.filter(r=>r.hw_cor>=0)
+  const hwRecs   = recs.filter(r=>hasHomeworkMeasurement(r,'hw_rate'))
+  const corRecs  = recs.filter(r=>hasHomeworkMeasurement(r,'hw_cor'))
   const avgHwRate = hwRecs.length ? Math.round(hwRecs.reduce((a,b)=>a+b.hw_rate,0)/hwRecs.length) : null
   const avgHwCor  = corRecs.length ? Math.round(corRecs.reduce((a,b)=>a+b.hw_cor,0)/corRecs.length) : null
-  const lateCnt   = recs.filter(r=>r.late).length
+  const lateCnt   = recs.filter(r=>attendanceLabel(r) === '지각').length
 
   // 차트 데이터
   const chartData = recs.map(r=>({
     date: r.date.slice(5),
-    hwRate: r.hw_rate>=0 ? r.hw_rate : null,
-    hwCor:  r.hw_cor>=0  ? r.hw_cor  : null,
+    hwRate: hasHomeworkMeasurement(r,'hw_rate') ? r.hw_rate : null,
+    hwCor:  hasHomeworkMeasurement(r,'hw_cor')  ? r.hw_cor  : null,
   }))
 
   // 시험 응시 목록 (날짜 최신순)
@@ -135,16 +175,14 @@ export default function StudentStatsView(){
     .stat-card{background:'#fff';border-radius:10px;border:1px solid ${bd};padding:14px 16px;}
     .pb{height:6px;background:${bd};border-radius:99px;}
     .pf{height:100%;border-radius:99px;}
-    .rc{background:#fff;border:1px solid ${bd};border-radius:10px;padding:16px;margin-bottom:10px;}
-    .rch{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid ${bd};}
     .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;}
-    .fb{background:var(--ui-bg);border-left:3px solid ${navy};border-radius:0 8px 8px 0;padding:10px 12px;margin-top:10px;}
     .fdv{font-size:11px;font-weight:600;color:${tx3};letter-spacing:1px;margin-bottom:8px;}
   `
 
   return (
     <div style={{padding:0,fontFamily:"'Noto Sans KR',sans-serif"}}>
       <style>{css}</style>
+      {error && <p role="alert">{error}</p>}
 
       {(!mobileMode || !selStu) && (
         <div style={{marginBottom:mobileMode?14:20}}>
@@ -210,6 +248,7 @@ export default function StudentStatsView(){
                       {classes.find(c=>c.id===csMap[selStu.id])?' · '+classes.find(c=>c.id===csMap[selStu.id])!.name:''}
                     </span>
                   </div>
+                  <StudentReportPrint key={selStu.id} studentId={selStu.id} name={selStu.name} school={selStu.school} records={recs} disabled={loading || !!error} />
                 </div>
 
                 {/* 통계 요약 4칸 */}
@@ -292,7 +331,7 @@ export default function StudentStatsView(){
                       <p style={{textAlign:'center',color:tx3,fontSize:13,padding:'20px 0'}}>응시한 테스트가 없습니다</p>
                     ):(
                       <div style={{display:'grid',gridTemplateColumns:mobileMode?'1fr':'repeat(auto-fill, minmax(380px, 1fr))',gap:10}}>
-                        <TestList recs={testRecs} studentId={selStu.id}/>
+                        <TestList recs={testRecs} studentId={selStu.id} showComparison={!teacherView}/>
                       </div>
                     )}
                   </div>
@@ -301,93 +340,7 @@ export default function StudentStatsView(){
                   <div style={{background:'#fff',borderRadius:12,border:`1px solid ${bd}`,padding:18,boxShadow:'0 1px 4px rgba(0,0,0,.06)'}}>
                     <div style={{fontSize:14,fontWeight:600,color:tx,marginBottom:14}}>수업 기록 목록</div>
                     <div style={{display:'grid',gridTemplateColumns:mobileMode?'1fr':'repeat(auto-fill, minmax(420px, 1fr))',gap:14}}>
-                    {sortedRecs.map(r=>(
-                      <div key={r.id} className="rc">
-                    <div className="rch">
-                      <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-                        <b style={{fontSize:13,color:tx}}>{r.date}</b>
-                        {<span className="badge" style={{background:rbg,color:re}}>{attendanceLabel(r)}</span>}
-                        {r.has_test&&<span className="badge" style={{background:navyM,color:navy}}>시험</span>}
-                      </div>
-                    </div>
-
-                    {/* 이행률/정답률/태도 — 원형 게이지 */}
-                    <div style={{display:'flex',gap:8,marginBottom:10}}>
-                      <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                        <div>
-                          <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>숙제 이행률</p>
-                          {homeworkMetricLabel(r, 'hw_rate')
-                            ?<p style={{fontSize:13,color: r.hw_rate === -2 && r.attendance_status !== 'absence' ? re : tx3,margin:0}}>{homeworkMetricLabel(r, 'hw_rate')}</p>
-                            :<p style={{fontSize:18,fontWeight:700,color:rateColor(r.hw_rate),margin:0,lineHeight:1}}>{r.hw_rate}<span style={{fontSize:11,fontWeight:400,color:tx2}}>%</span></p>
-                          }
-                        </div>
-                        {!homeworkMetricLabel(r, 'hw_rate') && (
-                          <svg width="32" height="32" viewBox="0 0 32 32">
-                            <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
-                            <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_rate)} strokeWidth={3.2}
-                              strokeDasharray={78.5} strokeDashoffset={78.5*(1-r.hw_rate/100)}
-                              strokeLinecap="round" transform="rotate(-90 16 16)"/>
-                          </svg>
-                        )}
-                      </div>
-                      <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                        <div>
-                          <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>숙제 정답률</p>
-                          {homeworkMetricLabel(r, 'hw_cor')
-                            ?<p style={{fontSize:13,color:tx3,margin:0}}>{homeworkMetricLabel(r, 'hw_cor')}</p>
-                            :<p style={{fontSize:18,fontWeight:700,color:rateColor(r.hw_cor),margin:0,lineHeight:1}}>{r.hw_cor}<span style={{fontSize:11,fontWeight:400,color:tx2}}>%</span></p>
-                          }
-                        </div>
-                        {!homeworkMetricLabel(r, 'hw_cor') && (
-                          <svg width="32" height="32" viewBox="0 0 32 32">
-                            <circle cx="16" cy="16" r="12.5" fill="none" stroke={bd} strokeWidth={3.2}/>
-                            <circle cx="16" cy="16" r="12.5" fill="none" stroke={rateColor(r.hw_cor)} strokeWidth={3.2}
-                              strokeDasharray={78.5} strokeDashoffset={78.5*(1-r.hw_cor/100)}
-                              strokeLinecap="round" transform="rotate(-90 16 16)"/>
-                          </svg>
-                        )}
-                      </div>
-                      {r.attitude!=null&&(
-                        <div style={{flex:1,background:bg,borderRadius:10,padding:'8px 10px',display:'flex',flexDirection:'column',justifyContent:'center'}}>
-                          <p style={{fontSize:11,color:navy,fontWeight:600,margin:'0 0 2px'}}>수업 태도</p>
-                          <p style={{fontSize:18,fontWeight:700,color:tx,margin:0,lineHeight:1}}>{r.attitude}<span style={{fontSize:11,fontWeight:400,color:tx2}}>점</span></p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 수업 내용 */}
-                    {r.content&&(
-                      <div style={{display:'flex',gap:8,marginBottom:6,alignItems:'flex-start'}}>
-                        <div style={{width:3,alignSelf:'stretch',background:navy,borderRadius:2,flexShrink:0}}/>
-                        <div>
-                          <p style={{fontSize:11,fontWeight:700,color:navy,margin:'0 0 1px'}}>수업 내용</p>
-                          <p style={{fontSize:13,color:tx,margin:0,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{r.content}</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 숙제 */}
-                    {r.homework&&(
-                      <div style={{display:'flex',gap:8,marginBottom:10,alignItems:'flex-start'}}>
-                        <div style={{width:3,alignSelf:'stretch',background:gold,borderRadius:2,flexShrink:0}}/>
-                        <div>
-                          <p style={{fontSize:11,fontWeight:700,color:gold,margin:'0 0 1px'}}>숙제</p>
-                          <p style={{fontSize:13,color:tx,margin:0,lineHeight:1.5,whiteSpace:'pre-wrap'}}>{r.homework}</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {r.feedback&&(
-                      <div className="fb">
-                        <div style={{display:'flex',alignItems:'center',gap:5,marginBottom:5}}>
-                          <div style={{width:3,height:14,background:navy,borderRadius:2}}/>
-                          <span style={{fontSize:13,fontWeight:600,color:navy}}>수업 피드백</span>
-                        </div>
-                        <p style={{fontSize:14,color:tx,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{r.feedback}</p>
-                      </div>
-                    )}
-                      </div>
-                    ))}
+                    {sortedRecs.map(r => <StudentLessonCard key={r.id} record={r} />)}
                     </div>
                   </div>
                 </>
@@ -402,10 +355,11 @@ export default function StudentStatsView(){
 }
 
 // ── 응시 테스트 카드: 순위/시험평균/최고점까지 표시 ──
-function TestList({ recs, studentId }: { recs: Rec[]; studentId: number }) {
+function TestList({ recs, studentId, showComparison }: { recs: Rec[]; studentId: number; showComparison:boolean }) {
   const [statsMap, setStatsMap] = useState<Record<number, { avg:number; max:number; rank:number; total:number }>>({})
 
   useEffect(() => {
+    if (!showComparison) return
     async function load() {
       const testIds = [...new Set(
         recs.flatMap(r => (r.record_test_items??[]).map(ti=>ti.test_id))
@@ -461,7 +415,7 @@ function TestList({ recs, studentId }: { recs: Rec[]; studentId: number }) {
       setStatsMap(map)
     }
     load()
-  }, [recs, studentId])
+  }, [recs, studentId, showComparison])
 
   return (
     <>
@@ -490,7 +444,7 @@ function TestList({ recs, studentId }: { recs: Rec[]; studentId: number }) {
             </div>
             <p style={{fontSize:12,color:tx2,margin:'0 0 14px'}}>{ti.t_cor}문항 정답 (정답률 {pct}%)</p>
 
-            <div style={{height:1,background:bd,marginBottom:12}}/>
+            {showComparison && <><div style={{height:1,background:bd,marginBottom:12}}/>
 
             {/* 보조: 시험평균 / 최고점 / 점수차 */}
             <div style={{display:'flex',alignItems:'center'}}>
@@ -510,7 +464,7 @@ function TestList({ recs, studentId }: { recs: Rec[]; studentId: number }) {
                   {diff==null?'—':(diff>0?'+':'')+diff+'점'}
                 </p>
               </div>
-            </div>
+            </div></>}
           </div>
         )
       }))}

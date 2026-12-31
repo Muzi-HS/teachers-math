@@ -37,8 +37,8 @@ export const can = {
   // 테스트 관리 — admin, teacher, assistant 모두 전체 기능
   manageTests:      (role: Role) => role === 'admin' || role === 'teacher' || role === 'assistant',
 
-  // 통계 — 관리자만 접근
-  viewStats:        (role: Role) => role === 'admin',
+  // 선생님은 담당 학생의 학생별 통계만 열람
+  viewStats:        (role: Role) => role === 'admin' || role === 'teacher',
 
   // 선생님 계정 관리 — admin만
   manageTeachers:   (role: Role) => role === 'admin',
@@ -57,14 +57,14 @@ export const can = {
 export const menuAccess: Record<string, (role: Role) => boolean> = {
   videos:     (r) => r === 'admin' || r === 'teacher',
   messages:   (r) => r === 'admin' || r === 'teacher',
-  dashboard:  (r) => r === 'admin',
+  dashboard:  (r) => r === 'admin' || r === 'teacher',
   classes:    (r) => r === 'admin' || r === 'teacher' || r === 'assistant',
   students:   (r) => r === 'admin' || r === 'teacher',
   records:    (r) => r === 'admin' || r === 'teacher' || r === 'assistant', // 수업기록 — 배정된 반만 접근
   tests:      (r) => r === 'admin' || r === 'teacher' || r === 'assistant',
-  notices:    (r) => r !== 'parent' && r !== 'student', // parent/student는 각자 별도 화면에서 열람
+  notices:    (r) => r === 'admin',
   schedule:   (r) => r !== 'parent' && r !== 'student', // parent/student는 각자 별도 화면에서 열람
-  stats:      (r) => r === 'admin',
+  stats:      can.viewStats,
   teachers:   (r) => r === 'admin',                                        // 선생님 관리 — admin만
   attendance: (r) => r === 'admin' || r === 'teacher' || r === 'assistant', // 출근부 — admin+teacher+assistant
   'app-qr':   (r) => r === 'admin' || r === 'teacher' || r === 'assistant', // 교직원 앱 설치

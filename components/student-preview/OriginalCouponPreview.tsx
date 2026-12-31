@@ -16,7 +16,7 @@ export function OriginalCoupon({ used = false, milestone = 10, code = '7X9K2A' }
       <div className={s.body}>
         <div className={s.topline}><span>꾸준한 나에게 주는 선물</span><b>{used ? '사용 완료' : '사용 가능'}</b></div>
         <span className={s.schoolWatermark} aria-hidden="true" />
-        <div className={s.achievement}><span className={s.plant} aria-hidden="true"><GrowthIllustration kind="tree" stage={Math.max(0, Math.min(5, Math.floor(milestone / 5) - 1))} /></span><span>작은 실천이 쌓인<strong>{milestone}일의 꾸준함</strong></span></div>
+        <div className={s.achievement}><span className={s.plant} aria-hidden="true"><GrowthIllustration kind="tree" stage={Math.max(0, Math.min(3, Math.floor(milestone / 5) - 1))} /></span><span>작은 실천이 쌓인<strong>{milestone}일의 꾸준함</strong></span></div>
         <h2>연속 숙제 달성 쿠폰</h2>
         <p>매일 해낸 나의 노력을 기억하는 한 장.<br />앞으로의 도전도 티처스가 함께 응원해요.</p>
         <div className={s.milestone}><span>ACHIEVEMENT</span><b>{milestone}일 연속 · 숙제 이행률 100%</b></div>
