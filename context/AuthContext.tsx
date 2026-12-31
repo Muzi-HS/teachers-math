@@ -142,16 +142,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     init()
 
     // Supabase Auth 상태 변화 감지
+    let profileRequest = 0
+    let profileTimer: number | undefined
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
-          const profile = await fetchTeacherProfile(session.user.id)
-          if (profile) {
+          const request = ++profileRequest
+          window.clearTimeout(profileTimer)
+          // The auth client holds its session lock until this callback returns.
+          profileTimer = window.setTimeout(async () => {
+            const profile = await fetchTeacherProfile(session.user.id)
+            if (request !== profileRequest || !profile) return
             setTeacher({ ...profile, email: session.user.email! })
             setParent(null)
             setStudent(null)
-          }
+          }, 0)
         } else if (event === 'SIGNED_OUT') {
+          profileRequest++
+          window.clearTimeout(profileTimer)
           setTeacher(null)
           setParent(null)
           setStudent(null)
@@ -159,7 +167,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     )
 
-    return () => subscription.unsubscribe()
+    return () => {
+      profileRequest++
+      window.clearTimeout(profileTimer)
+      subscription.unsubscribe()
+    }
   }, [])
 
   // Recheck long-lived tabs when returning to the app and while it is visible.

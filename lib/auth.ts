@@ -3,10 +3,14 @@ import { supabase } from './supabase'
 // ── 선생님/관리자 로그인 ──
 export async function teacherLogin(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({
-    email,
+    email: email.trim(),
     password,
   })
-  if (error) throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.')
+  if (error) {
+    if (error.code === 'invalid_credentials') throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.')
+    if (error.status === 429) throw new Error('로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요.')
+    throw new Error('로그인 요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+  }
 
   // teachers 테이블에서 role + 승인 여부 조회
   const { data: teacher, error: te } = await supabase
